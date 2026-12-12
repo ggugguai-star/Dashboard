@@ -91,5 +91,8 @@ export async function verifyPanels(page) {
   } finally {
     await page.setViewportSize(initialView);
     await page.evaluate(async value => (await import('./js/display.js')).applyScale(value),initialScale);
+    // Let the calendar finish replacing its day buttons after viewport restoration.
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+    await page.locator('.widget-cell[data-widget-id="cal-1"] .cday.sel').waitFor({state:'visible'});
   }
 }

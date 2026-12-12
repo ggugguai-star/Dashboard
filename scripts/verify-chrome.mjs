@@ -1,3 +1,4 @@
+import {verifyTodoFit} from './verify-todo-fit.mjs';
 import {verifyPanels} from './verify-panels.mjs';
 import {verifyCardFit} from './verify-card-fit.mjs';
 import {verifyDiaryEvents} from './verify-diary-events.mjs';
@@ -14,7 +15,7 @@ import XLSX from 'xlsx';
 const output='Context/qa-chrome';
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
-const page=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'reduce'});
+const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:process.argv.includes('--todo')?1.25:1,reducedMotion:'reduce'});
 page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
@@ -44,7 +45,7 @@ try {
       if(cmd==='gemini_key_clear')qa.saved=false;
       return null;
     };
-    window.__TAURI__={core:{invoke},app:{getVersion:async()=>'3.8.0'},event:{listen:noop},window:{getCurrentWindow:()=>({onResized:noop,onMoved:noop,isMaximized:async()=>true,listen:noop,onDragDropEvent:noop})}};
+    window.__TAURI__={core:{invoke},app:{getVersion:async()=>'3.8.1'},event:{listen:noop},window:{getCurrentWindow:()=>({onResized:noop,onMoved:noop,isMaximized:async()=>true,listen:noop,onDragDropEvent:noop})}};
     const original=window.fetch;
     window.fetch=async(url,opts)=>{
       if (!String(url).includes('generativelanguage.googleapis.com'))return original(url,opts);
@@ -63,7 +64,8 @@ try {
   });
   await page.goto('http://localhost/index.html');
   await click('#startNow');
-  if(process.argv.includes('--cards')){await verifyCardFit(page);assert.deepEqual(errors,[]);}
+  if(process.argv.includes('--todo')){await verifyTodoFit(page);assert.deepEqual(errors,[]);}
+  else if(process.argv.includes('--cards')){await verifyCardFit(page);assert.deepEqual(errors,[]);}
   else {
   await verifyPanels(page);
   await verifyDiaryEvents(page);

@@ -361,7 +361,7 @@ export function renderTodoListForWidget(widgetId){
   if (!items.length) {
     const empty = document.createElement('div');
     empty.className = 'todo-empty';
-    empty.append(desktopIcon('list-checks'), '오늘 할 일을 아래에 적어 보세요');
+    empty.append(desktopIcon('list-checks'), '오늘 할 일을 적어 보세요');
     list.appendChild(empty);
     return;
   }
@@ -391,6 +391,8 @@ export function renderTodoListForWidget(widgetId){
 
     const del = document.createElement('button');
     del.className = 'todo-del';
+    del.setAttribute('aria-label','할 일 삭제');
+    del.title='할 일 삭제';
     del.innerHTML = '×';
     del.onclick = (e) => { e.stopPropagation(); deleteTodoItemForWidget(widgetId, item.id); };
     el.appendChild(chk);

@@ -2,7 +2,7 @@
 # Share the Cargo cache, never an installed application's data or executable.
 param([Parameter(Mandatory)][string]$ProjectRoot)
 $ErrorActionPreference='Stop'
-$qaRoot = Join-Path $ProjectRoot 'Context/qa-380'
+$qaRoot = Join-Path $ProjectRoot 'Context/qa-381'
 $stage = New-Item -ItemType Directory -Path (Join-Path $qaRoot ('qa-project-' + [guid]::NewGuid().ToString('N')))
 $tauriDir = New-Item -ItemType Directory -Path (Join-Path $stage.FullName 'src-tauri')
 Copy-Item -LiteralPath "$ProjectRoot/src","$ProjectRoot/package.json" -Recurse -Destination $stage

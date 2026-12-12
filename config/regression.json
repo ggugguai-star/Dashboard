@@ -261,9 +261,53 @@
         "build",
         "unit"
       ]
+    },
+    {
+      "id": "focused-todo-empty-and-live-resize",
+      "state": "planned",
+      "checks": [
+        "todo-fit",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "visual",
+        "build",
+        "e2e"
+      ]
+    },
+    {
+      "id": "calendar-launcher-icon",
+      "state": "planned",
+      "checks": [
+        "app-icon",
+        "qa-build",
+        "windows-webview",
+        "tauri-release"
+      ],
+      "required_kinds": [
+        "visual",
+        "build",
+        "e2e"
+      ]
     }
   ],
   "checks": [
+    {
+      "id": "app-icon",
+      "kind": "visual",
+      "argv": [
+        "node",
+        "scripts/build-app-icon.mjs",
+        "--check"
+      ],
+      "inputs": [
+        "src-tauri/icons/icon.png",
+        "src-tauri/icons/icon.ico",
+        "scripts/build-app-icon.mjs"
+      ],
+      "timeout_seconds": 15
+    },
     {
       "id": "desktop-static",
       "kind": "lint",
@@ -352,7 +396,7 @@
         "src/diary.png",
         "scripts/build-stickers.mjs"
       ],
-      "timeout_seconds": 30
+      "timeout_seconds": 20
     },
     {
       "id": "frontend",
@@ -452,7 +496,91 @@
         "src/diary.png",
         "scripts/build-stickers.mjs"
       ],
-      "timeout_seconds": 30
+      "timeout_seconds": 20
+    },
+    {
+      "id": "todo-fit",
+      "kind": "visual",
+      "argv": [
+        "node",
+        "scripts/verify-chrome.mjs",
+        "--todo"
+      ],
+      "inputs": [
+        "src/app.js",
+        "src/css/base.css",
+        "src/css/cards.css",
+        "src/css/categories.css",
+        "src/css/desktop.css",
+        "src/css/dialogs.css",
+        "src/css/grid.css",
+        "src/css/preferences.css",
+        "src/fonts/faces-1.css",
+        "src/fonts/faces-2.css",
+        "src/fonts/faces-3.css",
+        "src/fonts/faces-4.css",
+        "src/fonts/faces-5.css",
+        "src/fonts/faces-6.css",
+        "src/fonts/faces-7.css",
+        "src/fonts/fonts.css",
+        "src/gemini.js",
+        "src/google-api.js",
+        "src/google-cache.js",
+        "src/index.html",
+        "src/js/account.js",
+        "src/js/agenda.js",
+        "src/js/alarms.js",
+        "src/js/calendar-cache.js",
+        "src/js/desktop.js",
+        "src/js/display.js",
+        "src/js/drive-browser.js",
+        "src/js/drive-cards.js",
+        "src/js/event-dialog.js",
+        "src/js/gemini-chat.js",
+        "src/js/google-sync.js",
+        "src/js/icon-picker.js",
+        "src/js/lightbox.js",
+        "src/js/local-cards.js",
+        "src/js/native-bridge.js",
+        "src/js/native-services.js",
+        "src/js/planner.js",
+        "src/js/session.js",
+        "src/js/settings.js",
+        "src/js/shortcut-drag.js",
+        "src/js/shortcuts.js",
+        "src/js/ui-utils.js",
+        "src/js/widget-icons.js",
+        "src/js/widget-manager.js",
+        "src/js/widget-mount.js",
+        "src/js/window-control.js",
+        "src/layout-engine.js",
+        "src/local-widgets.js",
+        "src/store.js",
+        "src/styles.css",
+        "src/token-store.js",
+        "src/ui-icons.svg",
+        "src/weather-api.js",
+        "src/widget-grid.js",
+        "scripts/verify-chrome.mjs",
+        "src/css/card-fit.css",
+        "src/css/diary-events.css",
+        "src/css/diary.css",
+        "src/css/motion.css",
+        "src/css/panel-fit.css",
+        "src/diary.svg",
+        "src/js/diary-art.js",
+        "src/js/diary.js",
+        "src/js/google-client.js",
+        "src/js/motion.js",
+        "scripts/verify-diary-events.mjs",
+        "scripts/verify-panels.mjs",
+        "scripts/verify-updater.mjs",
+        "scripts/verify-card-fit.mjs",
+        "src/diary.png",
+        "scripts/build-stickers.mjs",
+        "scripts/verify-todo-fit.mjs"
+      ],
+      "timeout_seconds": 50
     },
     {
       "id": "qa-build",
@@ -542,9 +670,11 @@
         "src/js/motion.js",
         "scripts/prepare-qa.ps1",
         "src/diary.png",
-        "scripts/build-stickers.mjs"
+        "scripts/build-stickers.mjs",
+        "src-tauri/icons/icon.png",
+        "src-tauri/icons/icon.ico"
       ],
-      "timeout_seconds": 250
+      "timeout_seconds": 310
     },
     {
       "id": "chrome-fixtures",
@@ -624,9 +754,10 @@
         "scripts/verify-updater.mjs",
         "scripts/verify-card-fit.mjs",
         "src/diary.png",
-        "scripts/build-stickers.mjs"
+        "scripts/build-stickers.mjs",
+        "scripts/verify-todo-fit.mjs"
       ],
-      "timeout_seconds": 110
+      "timeout_seconds": 70
     },
     {
       "id": "card-fit",
@@ -707,9 +838,10 @@
         "scripts/verify-updater.mjs",
         "scripts/verify-card-fit.mjs",
         "src/diary.png",
-        "scripts/build-stickers.mjs"
+        "scripts/build-stickers.mjs",
+        "scripts/verify-todo-fit.mjs"
       ],
-      "timeout_seconds": 110
+      "timeout_seconds": 75
     },
     {
       "id": "windows-webview",
@@ -796,9 +928,11 @@
         "scripts/verify-diary.mjs",
         "scripts/verify-motion.mjs",
         "src/diary.png",
-        "scripts/build-stickers.mjs"
+        "scripts/build-stickers.mjs",
+        "src-tauri/icons/icon.png",
+        "src-tauri/icons/icon.ico"
       ],
-      "timeout_seconds": 260
+      "timeout_seconds": 180
     },
     {
       "id": "tauri-release",
@@ -888,9 +1022,11 @@
         "src/js/google-client.js",
         "src/js/motion.js",
         "src/diary.png",
-        "scripts/build-stickers.mjs"
+        "scripts/build-stickers.mjs",
+        "src-tauri/icons/icon.png",
+        "src-tauri/icons/icon.ico"
       ],
-      "timeout_seconds": 400
+      "timeout_seconds": 440
     }
   ]
 }

@@ -80,7 +80,7 @@ async function launch() {
   });
   await page.waitForFunction(() => window.__dashReady === true);
   assert.equal(await page.evaluate(() => window.__TAURI__.app.getIdentifier()), 'com.work.dashboard.quality');
-  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '3.8.0');
+  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '3.8.1');
   return { browser, page };
 }
 
@@ -394,6 +394,32 @@ try {
   const x=box.x+box.width*.7,y=box.y+box.height*.7;
   await p.mouse.move(x,y);
   await p.mouse.down();
+  // A todo starts at its three-column minimum and four rows high.
+  const shell=p.locator('.widget-cell[data-widget-id="todo-1"]');
+  const originalBox=await shell.boundingBox();
+  await p.mouse.move(Math.max(1,x-170),Math.max(1,y-265),{steps:12});
+  await p.waitForTimeout(140);
+  const held=await shell.boundingBox();
+  // Scrollbars may change the grid pitch when editing begins. Use the current
+  // six-by-five calendar and the snapped preview to check the actual cell count.
+  const liveTodo=(await layoutFromDom(p)).find(w=>w.id==='todo-1');
+  const ghost=await p.locator('.widget-resize-ghost').boundingBox();
+  assert.deepEqual([liveTodo.w,liveTodo.h],[3,2],JSON.stringify({held,originalBox,ghost,liveTodo}));
+  assert.ok(ghost && Math.abs(held.width-ghost.width)<1 && Math.abs(held.height-ghost.height)<1,
+    JSON.stringify({held,originalBox,ghost,liveTodo}));
+  evidence.resizePreview={held,originalBox,ghost,liveTodo};
+  assert.ok(held.height<originalBox.height-20, 'Resize gesture did not start');
+  const heldButton=await shell.locator('.todo-add-btn').boundingBox();
+  assert.ok(heldButton.x+heldButton.width<held.x+held.width && heldButton.y+heldButton.height<held.y+held.height);
+  const visibleActions=await shell.locator('.todo-item').first().evaluate(el=>{
+    const list=el.parentElement.getBoundingClientRect();
+    return [...el.querySelectorAll('button')].every(b=>{
+      const r=b.getBoundingClientRect();
+      return r.top>=list.top-1 && r.bottom<=list.bottom+1;
+    });
+  });
+  assert.ok(visibleActions,'Task actions were clipped at the minimum height');
+  evidence.heldTodoSize=[held.width,held.height];
   await p.mouse.move(x,y-78,{steps:15});
   await p.mouse.up();
   await until(async ()=>(await readState()).widgets.some(w=>w.id==='todo-1' && w.h===3),'resize widget');

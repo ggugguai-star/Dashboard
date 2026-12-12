@@ -5,9 +5,46 @@
   min-width:0;max-width:100%;box-sizing:border-box;flex:1 1 0%;
 }
 .widget-cell .link-input-row input{flex:0 0 auto}
-.widget-cell .todo-input-row .todo-input,.widget-cell .note-input-row .note-input{width:0;min-height:30px}
+.widget-cell .note-input-row .note-input{width:0;min-height:30px}
 .widget-cell .todo-input-row .todo-add-btn,.widget-cell .note-add-btn,.widget-cell .tag-del{flex:none}
-.widget-cell .todo-input-row{padding-right:19px}
+/* Reserve the submit button and the corner grip even with the input focused. */
+.widget-cell .todo-input-row {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 32px;
+  padding:8px 18px 10px 10px;
+  gap:8px;
+}
+.widget-cell .todo-input-row .todo-input {
+  width:100%;
+  height:32px;
+  font-family:var(--font-sans);
+}
+.widget-cell .todo-input::placeholder {font-size:12px; color:#727891}
+.widget-cell .todo-input-row .todo-add-btn {
+  width:32px;
+  height:32px;
+  border-radius:10px;
+  font:500 19px/1 var(--font-sans);
+  color:#5640cc;
+  background:#efedff;
+  border-color:#dcd6ff;
+}
+.widget-cell .todo-input-row .todo-add-btn:hover {
+  background:#e3deff;
+  transform:none;
+}
+.widget-cell .todo-empty {
+  flex:none;
+  margin-block:auto;
+  padding-block:8px;
+  font-family:var(--font-sans);
+  word-break:keep-all;
+  text-wrap:balance;
+}
+@container dashboard-card (height < 225px) {
+  .widget-cell .todo-empty .ui-ico {display:none}
+  .widget-cell .todo-empty {padding-block:2px}
+}
 .widget-cell .item,.widget-cell .todo-item{flex-shrink:0;height:auto;min-width:0}
 .widget-cell .item .item-lbl,.widget-cell .note-tag .tag-txt,.widget-cell .todo-txt{
   white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.4;overflow:visible
@@ -33,7 +70,7 @@
   .widget-cell .item .item-lbl,.widget-cell .todo-item .todo-txt{font-size:clamp(12px,calc(13.5px * var(--scale,1)),16px)!important}
   .widget-cell .cp-note-area .note-tags{padding:4px 0}
   .widget-cell .todo-item{padding-inline:5px;gap:4px}
-  .widget-cell .todo-input-row{padding-left:8px;gap:4px}
+  .widget-cell .todo-input-row{padding-left:9px;gap:7px}
   .widget-cell .todo-input-row .todo-input{padding-inline:7px!important}
   .widget-cell .ch .ch-title,.widget-cell .cp-head .cp-name{font-size:clamp(12px,calc(13px * var(--scale,1)),14px)!important}
   .widget-cell .ch .ch-icon .diary-sticker,.widget-cell .cp-head .cp-icon .diary-sticker{max-width:22px;max-height:22px}
@@ -49,4 +86,35 @@
   .widget-cell .ch .nb {min-width:23px;padding-inline:4px!important}
   .widget-cell .ch .today-nb{display:none}
   .widget-cell .cp-meta .cp-sub{display:none}
+}
+/* Give the text its own line instead of reserving space for hidden actions. */
+@container dashboard-card (width < 260px) {
+  .widget-cell .todo-list {padding-inline:7px}
+  .widget-cell .todo-item {
+    display:grid;
+    grid-template-columns:18px 26px minmax(0,1fr) 26px 26px;
+    grid-template-rows:auto 25px;
+    align-items:center;
+    padding:5px;
+    gap:2px 4px;
+    background:#f8f8fe;
+    border-color:#ededf8;
+  }
+  .widget-cell .todo-item .todo-chk {grid-area:1/1;justify-self:center}
+  .widget-cell .todo-item .todo-txt {grid-area:1/2/2/-1;font-family:var(--font-sans)}
+  .widget-cell .todo-item .diary-trigger {grid-area:2/2}
+  .widget-cell .todo-item .todo-g-badge {grid-area:2/3}
+  .widget-cell .todo-item .todo-bell {grid-area:2/4}
+  .widget-cell .todo-item .todo-del {grid-area:2/5;font-size:17px}
+  .widget-cell .todo-item :is(.todo-bell,.todo-del) {width:26px;height:25px;opacity:1;padding:0;color:#727794}
+  .widget-cell .todo-item .todo-del:hover {color:#be3451}
+}
+/* A two-row card can be only 132px high. Keep the first task's actions in view. */
+@container dashboard-card (height < 190px) {
+  .widget-cell[data-widget-type="todo"] .ch {min-height:36px;padding-block:3px!important}
+  .widget-cell .todo-input-row {padding-block:5px 6px}
+  .widget-cell .todo-list {padding-block:0}
+  .widget-cell[data-widget-type="todo"] .todo-item {padding-block:1px;row-gap:0;grid-template-rows:auto 22px}
+  .widget-cell .todo-item :is(.diary-trigger,.todo-del,.todo-bell) {height:22px}
+  .widget-cell .todo-item .diary-trigger .diary-sticker {max-width:21px;max-height:21px}
 }

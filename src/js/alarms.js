@@ -21,7 +21,7 @@ function renderTodoList(){
   if(!sessionState.todoItems.length){
     const empty = document.createElement('div');
     empty.className = 'todo-empty';
-    empty.append(desktopIcon('list-checks'), '오늘 할 일을 아래에 적어 보세요');
+    empty.append(desktopIcon('list-checks'), '오늘 할 일을 적어 보세요');
     list.appendChild(empty);
     saveLegacyAppData();
     return;

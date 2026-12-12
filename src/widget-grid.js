@@ -566,8 +566,12 @@ function previewResize(state, container, session) {
     metrics.gap,
     metrics.rowSize,
   );
-  const smoothPw = Math.max(metrics.cellSize, startPw + deltaX);
-  const smoothPh = Math.max(metrics.rowSize, startPh + deltaY);
+  // Keep the live content within the same minimum bounds as the saved layout.
+  const minimum = cellsToPixelSize(
+    item.minW ?? 1, item.minH ?? 1, metrics.cellSize, metrics.gap, metrics.rowSize,
+  );
+  const smoothPw = Math.max(minimum.pw, startPw + deltaX);
+  const smoothPh = Math.max(minimum.ph, startPh + deltaY);
 
   const previewById = new Map(previewWidgets.map((w) => [w.id, w]));
   canvas.querySelectorAll('.widget-cell').forEach((shell) => {

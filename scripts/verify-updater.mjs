@@ -19,13 +19,13 @@ export async function verifyUpdater(page) {
     core.invoke = async (cmd, args, config) => {
       const {log, mode} = mock;
       switch (cmd) {
-        case 'plugin:app|version': return '3.8.0';
+        case 'plugin:app|version': return '3.8.1';
         case 'plugin:updater|check':
           log.push('check');
           if (mode === 'current') return null;
           if (mode === 'bad-feed') throw Error('missing field: signature');
-          if (mode === 'older') return {rid: 15, currentVersion: '3.8.0', version: '3.7.0'};
-          return {rid: 15, currentVersion:'3.8.0', version:'3.8.1'};
+          if (mode === 'older') return {rid: 15, currentVersion: '3.8.1', version: '3.7.0'};
+          return {rid: 15, currentVersion:'3.8.1', version:'3.8.2'};
         case 'plugin:updater|download':
           log.push(['download', args.rid]);
           mock.channel = args.onEvent;

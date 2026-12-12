@@ -1,11 +1,11 @@
 {
-  "version": "3.8.0",
-  "notes": "다이어리 스티커, 창 크기에 맞춘 배치, 부드러운 화면 전환과 저장·업데이트 개선",
-  "pub_date": "2026-12-12T19:47:31.009Z",
+  "version": "3.8.1",
+  "notes": "작은 창에서 메모·할 일 입력칸과 추가 버튼이 잘리지 않도록 수정했습니다. 새 달력 아이콘을 적용했습니다.",
+  "pub_date": "2026-12-12T20:34:46.815Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdW5zUHJBRGlkVzJmWm9hSTBkaE9IMWI0RDBDbmN6aFUra1BFaC8yQWVEY1JVbUo4Tjl5TXEwZzB1cnFYdUxvYjhIbmVPY2ZsMWFYY0NJVzJ4T2xvMFFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTA0ODUyCWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF8zLjguMF94NjQtc2V0dXAuZXhlCnE3Y2JveHBPYXhNWFZuL2Y5KzhqSXVvN0M2OXJYSkF1N3dCSmE1aER6RlptTU5POXV4anNBTm5OYTRhRGVlVnJGc29kenRuWkc4RUFCQkNZSDNRWkJnPT0K",
-      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v3.8.0/dashboard_3.8.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdXArMEdSY2tTK0Yra01GandVT3ZrOTBZdEViYnJBcldmbEw4U3N4RkNIOGVDSUFCVWNJVitab0ZhRnhmMzlIWkZORW1JeUtFTVkvVUVrWW1NVGJTVkFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTA3Njg3CWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF8zLjguMV94NjQtc2V0dXAuZXhlCnJaL25kcFozdit3azhkSEtlUEREUXhzYUpPUWtFLzdON0JBV09adEJxdUc2K3Nua1MycTlqeXFIbjBQMVBUeGxPdCtzRm5sR1RxRlUvOHl5ZnZRNEFnPT0K",
+      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v3.8.1/dashboard_3.8.1_x64-setup.exe"
     }
   }
 }

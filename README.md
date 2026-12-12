@@ -2,7 +2,7 @@
 
 Windows 바탕화면에 달력, 메모, 할 일과 자주 쓰는 파일을 함께 두는 앱입니다. 창 가장자리를 끌어 원하는 크기로 조절하세요. 로그인 없이 시작할 수 있습니다.
 
-[Windows 64비트 설치 파일 받기](https://github.com/ggugguai-star/Dashboard/releases/download/v3.8.0/dashboard_3.8.0_x64-setup.exe) · [최신 배포 보기](https://github.com/ggugguai-star/Dashboard/releases/latest)
+[Windows 64비트 설치 파일 받기](https://github.com/ggugguai-star/Dashboard/releases/download/v3.8.1/dashboard_3.8.1_x64-setup.exe) · [최신 배포 보기](https://github.com/ggugguai-star/Dashboard/releases/latest)
 
 ## 설치와 업데이트
 
