@@ -1,0 +1,22 @@
+#evDialog .evd-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#evDialog .evd-title-input { min-width: 0; flex: 1; }
+#evDialog .evd-title-input:focus { outline: none !important; border-color: var(--indigo); }
+#evDialog .diary-trigger { flex: none; align-self: flex-start; }
+.cev > .diary-sticker { flex: none; }
+.cday-ev-chip > .diary-sticker {
+  vertical-align: middle;
+  margin-right: 2px;
+  pointer-events: none;
+}
+
+@media (max-height: 640px) {
+  #evDialog .evd-panel { max-height: calc(100dvh - 20px); gap: 7px; padding: 14px 18px; }
+  #evDialog .evd-textarea { height: 46px; }
+  #evDialog .evd-field { min-height: 28px; }
+}

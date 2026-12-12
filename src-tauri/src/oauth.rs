@@ -20,72 +20,57 @@ const CALLBACK_PORT: u16 = 59123;
 /// 콜백 대기 최대 시간 (초) — 사용자가 브라우저에서 인증을 완료할 때까지
 const TIMEOUT_SECS: u64 = 120;
 
-/// 백그라운드 스레드에서 OAuth 콜백 서버를 실행한다.
-/// `invoke('start_oauth')` 호출 즉시 반환하며, 서버는 독립 스레드에서 동작한다.
-pub fn start(app: tauri::AppHandle) {
-    std::thread::spawn(move || {
-        run_server(app);
-    });
+/// 바인딩에 성공한 뒤에만 브라우저 로그인을 허용한다.
+pub fn start(app: tauri::AppHandle, state: String) -> Result<(), String> {
+    if state.len() != 64 || !state.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err("Google 로그인 요청 형식이 올바르지 않습니다".into());
+    }
+    let server = Server::http(("127.0.0.1", CALLBACK_PORT))
+        .map_err(|_| "Google 로그인 대기 포트를 열 수 없습니다")?;
+    std::thread::Builder::new()
+        .spawn(move || run_server(app, server, &state))
+        .map_err(|_| "Google 로그인 대기를 시작하지 못했습니다")?;
+    Ok(())
 }
 
-fn run_server(app: tauri::AppHandle) {
-    let addr = format!("127.0.0.1:{CALLBACK_PORT}");
+fn callback_code(url: &str, state: &str) -> Option<String> {
+    if extract_query_param(url, "state").as_deref() != Some(state) {
+        return None;
+    }
+    extract_query_param(url, "code").filter(|code| !code.is_empty())
+}
 
-    // ── 서버 바인딩 ────────────────────────────────────────────────
-    let server = match Server::http(&addr) {
-        Ok(s) => {
-            eprintln!("[OAuth] 콜백 대기 시작: http://{addr}");
-            s
-        }
-        Err(e) => {
-            // 포트가 이미 사용 중이거나 권한 오류 등
-            eprintln!("[OAuth] 서버 바인딩 실패 ({addr}): {e}");
-            let _ = app.emit("auth-code-error", format!("server_bind_failed: {e}"));
-            return;
-        }
-    };
-
-    // ── 콜백 요청 대기 (최대 TIMEOUT_SECS 초) ──────────────────────
+fn run_server(app: tauri::AppHandle, server: Server, state: &str) {
     match server.recv_timeout(Duration::from_secs(TIMEOUT_SECS)) {
-        // 요청 수신 성공
         Ok(Some(request)) => {
-            let raw_url = request.url().to_string();
-            eprintln!("[OAuth] 콜백 수신: {raw_url}");
-
-            // 1) 브라우저에 성공 페이지 응답 (요청을 먼저 처리해야 브라우저가 닫힘)
-            let html = success_html();
-            let ct = Header::from_bytes(b"Content-Type", b"text/html; charset=utf-8")
-                .expect("헤더 파싱 오류");
-            let _ = request.respond(Response::from_string(html).with_header(ct));
-
-            // 2) URL 에서 code 파라미터 추출 후 프론트엔드로 전달
-            if let Some(code) = extract_query_param(&raw_url, "code") {
-                eprintln!("[OAuth] code 추출 완료 → auth-code 이벤트 emit");
+            if let Some(code) = callback_code(request.url(), state) {
+                let mut response = Response::from_string(success_html());
+                if let Ok(header) = Header::from_bytes(b"Content-Type", b"text/html; charset=utf-8") {
+                    response.add_header(header);
+                }
+                let _ = request.respond(response);
                 let _ = app.emit("auth-code", code);
             } else {
-                // Google 이 error 파라미터를 보내는 경우 (사용자 거부 등)
-                let err = extract_query_param(&raw_url, "error")
-                    .unwrap_or_else(|| "code_param_missing".to_string());
-                eprintln!("[OAuth] 오류 콜백: {err}");
-                let _ = app.emit("auth-code-error", err);
+                let _ = request.respond(Response::from_string("Login cancelled or invalid.").with_status_code(400));
+                let _ = app.emit("auth-code-error", "invalid_callback");
             }
         }
-
-        // 타임아웃 — TIMEOUT_SECS 초 내에 콜백이 없었음
-        Ok(None) => {
-            eprintln!("[OAuth] 타임아웃: {TIMEOUT_SECS}초 이내 콜백 없음");
-            let _ = app.emit("auth-code-error", "timeout");
-        }
-
-        // I/O 오류
-        Err(e) => {
-            eprintln!("[OAuth] 수신 오류: {e}");
-            let _ = app.emit("auth-code-error", format!("recv_error: {e}"));
-        }
+        Ok(None) => { let _ = app.emit("auth-code-error", "timeout"); }
+        Err(_) => { let _ = app.emit("auth-code-error", "recv_error"); }
     }
+}
 
-    eprintln!("[OAuth] 서버 종료");
-    // server 변수가 Drop → 포트 해제
+#[cfg(test)]
+mod tests {
+    use super::callback_code;
+
+    #[test]
+    fn oauth_callback_requires_matching_state_and_code() {
+        assert_eq!(callback_code("/?code=x%2Fy&state=ok", "ok").as_deref(), Some("x/y"));
+        assert!(callback_code("/?code=x&state=wrong", "ok").is_none());
+        assert!(callback_code("/?code=x", "ok").is_none());
+        assert!(callback_code("/?state=ok&error=cancelled", "ok").is_none());
+    }
 }
 
 // ── 헬퍼 함수 ──────────────────────────────────────────────────────
@@ -191,9 +176,8 @@ fn success_html() -> String {
 <body>
   <div class="card">
     <div class="icon">✅</div>
-    <h2>Google 계정 연결 완료</h2>
-    <p>인증이 성공적으로 완료되었습니다.<br>이 창을 닫고 앱으로 돌아가세요.</p>
-    <span class="badge">연결됨</span>
+    <h2>Google 인증 응답을 받았습니다</h2>
+    <p>이 창을 닫고 대시보드에서 연결 결과를 확인하세요.</p>
   </div>
 </body>
 </html>"#

@@ -1,0 +1,189 @@
+/* Keep the tab strip, keyboard focus and action buttons in place as content changes. */
+.settings-panel {
+  height: min(660px, calc(100vh - 40px));
+  backdrop-filter: none;
+}
+.sp-body { min-height: 0; overscroll-behavior: contain; }
+.sp-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding: 3px;
+  margin: 14px clamp(14px, 4vw, 26px) 0;
+  background: var(--soft);
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+.sp-tabs button.sp-tab, .sp-tabs .sp-tab.sp-tab-active {
+  bottom: 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 620;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+}
+.sp-tabs .sp-tab:hover { color: var(--indigo); }
+.sp-tabs::before {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / 4);
+  border-radius: 9px;
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-md);
+  pointer-events: none;
+  transform: translateX(var(--selected-tab, 0%));
+}
+.sp-tabs:has(.sp-tab-active:nth-child(2)) { --selected-tab: 100%; }
+.sp-tabs:has(.sp-tab-active:nth-child(3)) { --selected-tab: 200%; }
+.sp-tabs:has(.sp-tab-active:nth-child(4)) { --selected-tab: 300%; }
+
+/* The grid already writes geometry once per frame during a gesture. Animating
+   width/height as well would repeat layout and delay the next drop target. */
+.widget-grid-canvas, .widget-cell[data-widget-type=calendar] .cal-grid-wrap { transition: none; }
+.widget-cell, .widget-resize-ghost, .widget-drag-ghost {
+  transition: transform var(--dur) var(--ease-soft);
+  will-change: auto;
+}
+.widget-grid-canvas.is-interacting :is(.widget-drag-ghost, .widget-resize-ghost) { transition: none; }
+.widget-cell :is(.gc, .cat-panel) {
+  animation: none;
+  transform: none;
+  transition: none;
+  backdrop-filter: none;
+  will-change: auto;
+}
+.widget-cell :is(.item, .todo-item, .widget-move-zone, button), .evd-panel { will-change: auto; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --ease-arrive: cubic-bezier(.2, .75, .25, 1);
+    --dur-exit: 120ms;
+  }
+  .dashboard { transition: opacity var(--dur) var(--ease-soft), visibility var(--dur); }
+  .sp-tabs::before { transition: transform var(--dur) var(--ease-arrive); }
+  .diary-option .diary-sticker { transition: transform var(--dur-fast) var(--ease-arrive); }
+  .diary-sample > .diary-sticker { animation: sticker-in var(--dur) var(--ease-spring); }
+  @keyframes sticker-in {
+    from { opacity: .6; transform: scale(.86) rotate(4deg); }
+  }
+  .sp-tab-pane.sp-pane-active, .gem-body.show-history .gem-sidebar {
+    animation: pane-in var(--dur-fast) var(--ease-arrive);
+  }
+  @keyframes pane-in {
+    from { opacity: .3; transform: translateY(5px); }
+  }
+
+  /* Overlays using visibility stay mounted. Only move their panel, never the
+     full-window blur, and remove hit testing as soon as closing starts. */
+  .settings-overlay, .ev-dialog-overlay, .cat-edit-popup {
+    transition: opacity var(--dur-exit) ease-in, visibility 0s var(--dur-exit);
+  }
+  .settings-overlay.sp-open, .ev-dialog-overlay.evd-open, .cat-edit-popup.cep-open {
+    transition: opacity var(--dur-fast) ease-out;
+  }
+  .settings-panel, .evd-panel, .cep-panel {
+    animation: none;
+    transform: translateY(9px) scale(.992);
+    transition: transform var(--dur-exit) ease-in;
+  }
+  .settings-overlay.sp-open .settings-panel, .evd-open .evd-panel, .cep-open .cep-panel {
+    transform: none;
+    transition: transform var(--dur) var(--ease-arrive);
+  }
+
+  /* Native dialogs retain showModal/close and their built-in focus handling.
+     Discrete display/overlay transitions keep just the exit paint alive. */
+  dialog:is(.desk-dialog, .diary-picker), dialog:is(.desk-dialog, .diary-picker)::backdrop,
+  .widget-type-picker, .widget-source-dialog, .tb-menu-overlay {
+    --fade-time: var(--dur-exit);
+    opacity: 0;
+    transition: opacity var(--fade-time) ease-out, transform var(--fade-time) var(--ease-arrive),
+                display var(--fade-time) allow-discrete, overlay var(--fade-time) allow-discrete;
+  }
+  dialog:is(.desk-dialog, .diary-picker) { transform: translateY(9px) scale(.992); }
+  dialog:is(.desk-dialog, .diary-picker)[open], dialog:is(.desk-dialog, .diary-picker)[open]::backdrop,
+  .widget-type-picker.open, .widget-source-dialog.open, .tb-menu-overlay.open {
+    --fade-time: var(--dur-fast);
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+  .widget-type-panel, .widget-source-panel, .tb-menu-panel {
+    --enter-from: translateY(9px) scale(.992);
+    transform: var(--enter-from);
+    transition: transform var(--dur-exit) ease-in;
+  }
+  .tb-menu-panel {
+    --enter-from: translateY(-4px) scale(.97);
+    transform-origin: 18px top;
+  }
+  .open > :is(.widget-type-panel, .widget-source-panel, .tb-menu-panel) {
+    transform: none;
+    transition: transform var(--dur) var(--ease-arrive);
+  }
+  @starting-style {
+    dialog:is(.desk-dialog, .diary-picker)[open], dialog:is(.desk-dialog, .diary-picker)[open]::backdrop,
+    .widget-type-picker.open, .widget-source-dialog.open, .tb-menu-overlay.open { opacity: 0; }
+    dialog:is(.desk-dialog, .diary-picker)[open] { transform: translateY(9px) scale(.992); }
+    .open > :is(.widget-type-panel, .widget-source-panel, .tb-menu-panel) { transform: var(--enter-from); }
+  }
+  dialog:is(.desk-dialog, .diary-picker):not([open]),
+  dialog:is(.desk-dialog, .diary-picker):not([open])::backdrop,
+  :is(.widget-type-picker, .widget-source-dialog, .tb-menu-overlay):not(.open),
+  .settings-overlay:not(.sp-open), .ev-dialog-overlay:not(.evd-open), .cat-edit-popup:not(.cep-open) {
+    pointer-events: none;
+    interactivity: inert;
+  }
+
+  /* A single press scale avoids compounding old transform:scale with scale. */
+  .topbar button, .tb-menu-item, .widget-type-opt, .widget-cell button,
+  .settings-panel button, .desk-dialog button, .diary-picker button, .evd-panel button,
+  .widget-source-panel button, .widget-cell :is(.item, .cday) {
+    transition: scale var(--dur) var(--ease-spring), transform var(--dur-fast) var(--ease-arrive),
+                opacity var(--dur-fast) var(--ease-soft);
+  }
+  :is(.topbar, .tb-menu-panel, .widget-type-panel, .widget-cell, .widget-source-panel,
+      .settings-panel, .desk-dialog, .diary-picker, .evd-panel) button:enabled:active,
+  .widget-cell :is(.item, .cday):active {
+    transform: none;
+    scale: var(--press-scale);
+    transition-duration: 80ms;
+    transition-timing-function: ease-out;
+  }
+  .widget-cell .item.item-ptr-dragging { transition: none; scale: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .dash-tools button:enabled:hover:not(:active), .widget-type-opt:hover:not(:active) { transform: translateY(-1px); }
+    .widget-cell .nb:hover:not(:active), .tb-btn-menu:hover:not(:active) { transform: scale(1.04); }
+    #quickSettings svg { transition: transform var(--dur) var(--ease-arrive); }
+    #quickSettings:hover svg { transform: rotate(24deg); }
+  }
+  .toast { transition: opacity var(--dur-fast) ease-out, transform var(--dur) var(--ease-arrive); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after, dialog::backdrop {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+  :is(button, .item, .sp-tab, .cday, .cp-icon, .ch-icon):is(:active, :hover) {
+    transform: none !important;
+    scale: none !important;
+  }
+}
+
+/* A static tint keeps the whole desktop out of the live filter pipeline. */
+.settings-overlay.sp-open, .widget-type-picker.open, .widget-source-dialog.open,
+.desk-dialog::backdrop, .ev-dialog-overlay.evd-open, .cat-edit-popup.cep-open,
+.widget-type-panel, .widget-type-picker .widget-type-opt, .widget-type-picker .widget-type-opt-icon {
+  backdrop-filter:none;
+  -webkit-backdrop-filter:none;
+}
+.widget-type-picker.open, .widget-source-dialog.open, .settings-overlay.sp-open, .desk-dialog::backdrop {
+  background-color:rgba(30,31,60,.33);
+}
+.widget-type-picker .widget-type-opt {will-change:auto}

@@ -36,7 +36,7 @@ describe('importState', () => {
     const base = seedDefaultWidgets(createEmptyState());
     base.secrets = { geminiApiKey: 'k' };
     base.geminiChats = [{ id: 'chat-1', widgetId: 'ai-1', title: 't', messages: [] }];
-    const text = exportState(base);
+    const text = exportState(base, {includeKeys:true});
     const imported = importState(text);
     assert.equal(imported.secrets.geminiApiKey, 'k');
     assert.equal(imported.geminiChats.length, 1);

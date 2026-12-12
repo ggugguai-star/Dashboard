@@ -1,0 +1,52 @@
+/* Let fields shrink before their action buttons. Long labels wrap inside
+   their own scrolling list, never into another card or a resize handle. */
+.widget-cell :is(.todo-input-row,.note-input-row,.link-input-row,.gem-input-row,.cp-meta,.todo-txt,.tag-txt,.item-lbl,.gem-main,.gem-body){min-width:0;max-width:100%;box-sizing:border-box}
+.widget-cell :is(.todo-input-row,.note-input-row,.gem-input-row,.link-input-row) :is(input,textarea){
+  min-width:0;max-width:100%;box-sizing:border-box;flex:1 1 0%;
+}
+.widget-cell .link-input-row input{flex:0 0 auto}
+.widget-cell .todo-input-row .todo-input,.widget-cell .note-input-row .note-input{width:0;min-height:30px}
+.widget-cell .todo-input-row .todo-add-btn,.widget-cell .note-add-btn,.widget-cell .tag-del{flex:none}
+.widget-cell .todo-input-row{padding-right:19px}
+.widget-cell .item,.widget-cell .todo-item{flex-shrink:0;height:auto;min-width:0}
+.widget-cell .item .item-lbl,.widget-cell .note-tag .tag-txt,.widget-cell .todo-txt{
+  white-space:normal;overflow-wrap:anywhere;word-break:keep-all;line-height:1.4;overflow:visible
+}
+.widget-cell .item .item-tag{max-width:32%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.widget-cell .cp-note-area{min-width:0}
+.widget-cell .cp-note-area .note-tags{min-height:0;max-height:clamp(42px,30cqh,148px);overflow:auto;scrollbar-width:thin}
+.widget-cell .note-tag{border-radius:13px;flex:none;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box;height:auto}
+.widget-cell .ch .ch-title,.widget-cell .cp-head .cp-name{min-width:0;max-width:100%;line-height:1.28;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.widget-cell .cp-head .cp-icon,.widget-cell .ch .ch-icon{display:flex;align-items:center;justify-content:center;flex:none}
+.widget-cell .ch .ch-icon>svg,.widget-cell .cp-head .cp-icon>svg{max-width:100%;max-height:100%}
+.widget-cell .gem-bubble,.widget-cell .cev .event-label{white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+.widget-cell :is(.todo-list,.cp-body,.gem-messages,.cal-events-box,.gfile-list){min-height:0;scrollbar-width:thin}
+.widget-cell :is(.gem-welcome,.shortcut-empty,.todo-empty){overflow-wrap:anywhere;box-sizing:border-box;min-width:0}
+.widget-cell .gem-welcome {max-height:100%;overflow-y:auto;scrollbar-width:thin}
+.widget-cell .gem-welcome>*{flex-shrink:0}
+.widget-cell .cal-events-box .cev{flex-shrink:0;min-width:0}
+.widget-cell .local-sticky-text{overflow:auto;min-height:0;max-width:100%;box-sizing:border-box}
+@container dashboard-card (width < 300px) {
+  .widget-cell .cp-body{padding:5px 8px}
+  .widget-cell .cp-body .item{padding:6px 4px!important;gap:5px}
+  .widget-cell .item .item-tag{font-size:10px!important;padding:2px 5px!important}
+  .widget-cell .item .item-lbl,.widget-cell .todo-item .todo-txt{font-size:clamp(12px,calc(13.5px * var(--scale,1)),16px)!important}
+  .widget-cell .cp-note-area .note-tags{padding:4px 0}
+  .widget-cell .todo-item{padding-inline:5px;gap:4px}
+  .widget-cell .todo-input-row{padding-left:8px;gap:4px}
+  .widget-cell .todo-input-row .todo-input{padding-inline:7px!important}
+  .widget-cell .ch .ch-title,.widget-cell .cp-head .cp-name{font-size:clamp(12px,calc(13px * var(--scale,1)),14px)!important}
+  .widget-cell .ch .ch-icon .diary-sticker,.widget-cell .cp-head .cp-icon .diary-sticker{max-width:22px;max-height:22px}
+}
+@container dashboard-card (height < 255px) {
+  .widget-cell .shortcut-empty .diary-sticker{max-width:34px;max-height:34px;margin-bottom:0}
+  .widget-cell .shortcut-empty{min-height:86px;gap:4px}
+  .widget-cell .cp-note-area .note-tags{max-height:46px;padding-block:3px}
+  .widget-cell .cp-head,.widget-cell>.gc .ch{min-height:39px;padding-block:5px!important}
+}
+@container dashboard-card (width < 232px){
+  .widget-cell .ch .ch-nav{gap:2px}
+  .widget-cell .ch .nb {min-width:23px;padding-inline:4px!important}
+  .widget-cell .ch .today-nb{display:none}
+  .widget-cell .cp-meta .cp-sub{display:none}
+}

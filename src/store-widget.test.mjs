@@ -38,9 +38,9 @@ describe('removeWidget', () => {
   it('removes and repacks', () => {
     const base = seedDefaultWidgets(createEmptyState());
     const added = addWidget(base, 'calendar');
+    assert.ok(added.widgets.some((w) => w.id === 'cal-2'));
     const next = removeWidget(added, 'cal-2');
-    assert.equal(next.widgets.filter((w) => w.id === 'cal-2').length, 0);
-    assert.equal(next.widgets.length, 4);
+    assert.deepEqual(next.widgets.map((w) => w.id).sort(), base.widgets.map((w) => w.id).sort());
   });
 });
 
@@ -88,7 +88,7 @@ describe('createWidget', () => {
 
   it('creates dday with date label', () => {
     const w = createWidget('dday', []);
-    assert.equal(w.config.date, '2026-12-31');
+    assert.equal(w.config.date, new Date().getFullYear() + '-12-31');
     assert.equal(w.config.label, '마감');
   });
 
@@ -106,7 +106,7 @@ describe('createWidget', () => {
     const w = createWidget('gemini', []);
     assert.equal(w.type, 'gemini');
     assert.match(w.id, /^ai-\d+$/);
-    assert.equal(w.config.model, 'gemini-2.5-flash-lite');
+    assert.equal(w.config.model, 'gemini-3.5-flash-lite');
     assert.equal(w.config.activeChatId, null);
   });
 });

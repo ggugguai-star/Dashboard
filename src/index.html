@@ -3,13 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>업무 대시보드 — 데모</title>
+<title>업무 대시보드</title>
 <link rel="stylesheet" href="./fonts/fonts.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./css/desktop.css">
+<link rel="stylesheet" href="./css/diary.css">
+<link rel="stylesheet" href="./css/diary-events.css">
+<link rel="stylesheet" href="./css/panel-fit.css">
+<link rel="stylesheet" href="./css/card-fit.css">
+<link rel="stylesheet" href="./css/motion.css">
 </head>
 <body>
 
@@ -36,7 +38,7 @@
 <div class="screen-wrap" id="screenWrap">
 
   <!-- ══ SETUP OVERLAY ══ -->
-  <div class="setup-overlay" id="setupOverlay">
+  <div class="setup-overlay hidden" id="setupOverlay">
     <div class="setup-card">
 
       <!-- 스텝 도트 -->
@@ -133,8 +135,7 @@
 
           <!-- 로그인 버튼 -->
           <button class="s-connect-btn" id="setupConnBtn">
-            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-                 style="width:18px;height:18px;vertical-align:middle;margin-right:8px" onerror="this.style.display='none'">
+            <span class="letter-g" aria-hidden="true">G</span>
             Google 계정으로 로그인
           </button>
 
@@ -188,7 +189,7 @@
 
     <!-- 헤더 -->
     <div class="topbar" data-tauri-drag-region>
-      <div class="tb-left">
+      <div class="tb-left" data-tauri-drag-region>
         <button type="button" class="tb-btn tb-btn-menu" id="tbMenuBtn"
                 aria-label="메뉴" aria-expanded="false" aria-controls="tbMenuPanel">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -198,8 +199,19 @@
             <line x1="4" y1="17" x2="20" y2="17"/>
           </svg>
         </button>
-        <span class="tb-logo">대시보드</span>
-        <span class="tb-date" id="tbDate"></span>
+        <span class="tb-logo" data-tauri-drag-region>대시보드</span>
+        <span class="tb-date" data-tauri-drag-region id="tbDate"></span>
+      </div>
+      <div class="dash-tools">
+        <button id="quickFind" type="button" title="바로가기 및 위젯 찾기 (Ctrl+K)" aria-label="바로가기 및 위젯 찾기 (Ctrl+K)"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#search"/></svg><span>찾기</span><kbd>Ctrl K</kbd></button>
+        <button id="quickPlan" type="button" title="메모에서 일정과 할 일 정리" aria-label="메모에서 일정과 할 일 정리"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#sparkles"/></svg><span>AI 일정 정리</span></button>
+        <button id="quickAdd" type="button" title="위젯 추가" aria-label="위젯 추가"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#plus"/></svg><span>위젯</span></button>
+        <button id="quickSettings" type="button" title="설정" aria-label="설정"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#settings-2"/></svg></button>
+      </div>
+      <div class="window-tools">
+        <button id="winMin" type="button" title="최소화" aria-label="최소화"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#minus"/></svg></button>
+        <button id="winMax" type="button" title="최대화" aria-label="최대화"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#square"/></svg></button>
+        <button id="winHide" type="button" title="트레이로 숨기기 (Ctrl+Alt+D로 다시 열기)" aria-label="트레이로 숨기기 (Ctrl+Alt+D로 다시 열기)"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#x"/></svg></button>
       </div>
     </div>
 
@@ -361,7 +373,7 @@
     <div class="ctx-i">📋 경로 복사</div>
     <div class="ctx-sep"></div>
     <div class="ctx-i">✏️ 이름 수정</div>
-    <div class="ctx-i">🎨 아이콘 수정</div>
+    <div class="ctx-i">스티커 꾸미기</div>
     <div class="ctx-sep"></div>
     <div class="ctx-i del">🗑 목록에서 제거</div>
   </div>
@@ -411,16 +423,16 @@
       <div class="icp-header-sub" id="icpHeaderSub">카테고리를 선택하세요</div>
     </div>
   </div>
-  <input type="text" class="icp-search" id="icpSearch" placeholder="탭·이모지 검색" maxlength="32" autocomplete="off">
+  <input type="text" class="icp-search" id="icpSearch" placeholder="아이콘 검색" maxlength="32" autocomplete="off">
   <div class="icp-tabs" id="icpTabs"></div>
   <div class="icp-grid"  id="icpGrid"></div>
   <div class="icp-footer">
     <div class="icp-custom-wrap">
       <div class="icp-custom-menu" id="icpCustomMenu">
-        <div class="icp-cm-item" onclick="icpStartCapture(event)">📸 캡처</div>
-        <div class="icp-cm-item" onclick="icpTriggerUpload(event)">📁 파일 선택</div>
+        <div class="icp-cm-item" onclick="icpStartCapture(event)">화면 캡처</div>
+        <div class="icp-cm-item" onclick="icpTriggerUpload(event)">파일 선택</div>
       </div>
-      <button class="icp-upload-btn" onclick="icpToggleCustomMenu(event)">🎭 커스텀 ▾</button>
+      <button class="icp-upload-btn" onclick="icpToggleCustomMenu(event)">내 이미지 ▾</button>
     </div>
     <button class="icp-cancel-btn"  onclick="closeIconPicker()">취소</button>
     <button class="icp-confirm-btn" onclick="confirmIconPicker()">확인</button>
@@ -434,16 +446,16 @@
 
     <!-- 헤더 -->
     <div class="sp-header">
-      <div class="sp-title">⚙ 설정</div>
-      <div class="sp-close" onclick="closeSettings()">✕</div>
+      <div class="sp-title">설정</div>
+      <button type="button" class="sp-close" aria-label="설정 닫기" onclick="closeSettings()">✕</button>
     </div>
 
     <!-- 탭 -->
     <div class="sp-tabs">
-      <div class="sp-tab sp-tab-active" data-tab="display" onclick="switchSpTab('display')">🖥 화면</div>
-      <div class="sp-tab" data-tab="widgets" onclick="switchSpTab('widgets')">🧩 위젯</div>
-      <div class="sp-tab" data-tab="google" onclick="switchSpTab('google')">🔗 Google</div>
-      <div class="sp-tab" data-tab="appconfig" onclick="switchSpTab('appconfig')">⚙ 앱</div>
+      <button type="button" class="sp-tab sp-tab-active" data-tab="display" onclick="switchSpTab('display')">화면</button>
+      <button type="button" class="sp-tab" data-tab="widgets" onclick="switchSpTab('widgets')">위젯</button>
+      <button type="button" class="sp-tab" data-tab="google" onclick="switchSpTab('google')">Google</button>
+      <button type="button" class="sp-tab" data-tab="appconfig" onclick="switchSpTab('appconfig')">앱</button>
     </div>
 
     <!-- 탭 콘텐츠 -->
@@ -453,21 +465,15 @@
       <div class="sp-tab-pane sp-pane-active" id="sppane-display">
 
         <div class="sp-section">
-          <div class="sp-sec-title">모니터 해상도</div>
-          <div class="res-chips">
-            <div class="res-chip sel" data-w="2560" data-h="1600" onclick="spSelRes(this)">
-              <div class="rc-name">WQHD 16:10</div><div class="rc-size">2560 × 1600</div>
-            </div>
-            <div class="res-chip" data-w="2560" data-h="1440" onclick="spSelRes(this)">
-              <div class="rc-name">WQHD 16:9</div><div class="rc-size">2560 × 1440</div>
-            </div>
-            <div class="res-chip" data-w="1920" data-h="1080" onclick="spSelRes(this)">
-              <div class="rc-name">FHD 16:9</div><div class="rc-size">1920 × 1080</div>
-            </div>
-            <div class="res-chip" data-w="1920" data-h="1200" onclick="spSelRes(this)">
-              <div class="rc-name">FHD 16:10</div><div class="rc-size">1920 × 1200</div>
-            </div>
+          <div class="sp-sec-title">창 크기</div>
+          <div class="window-presets">
+            <button type="button" data-size="520,720"><b>작게</b><small>한 열로 보기</small></button>
+            <button type="button" data-size="840,740"><b>나란히</b><small>두 열로 보기</small></button>
+            <button type="button" data-size="1280,800"><b>넓게</b><small>자유 배치</small></button>
+            <button type="button" data-size="full"><b>최대화</b><small>화면 채우기</small></button>
           </div>
+          <p id="currentSize" class="privacy-note"></p>
+          <p class="privacy-note">누르면 바로 변경돼요. 가장자리를 끌어 조절해도 크기와 위치를 기억합니다. 창 너비가 950px 이상이면 위젯 위치와 크기도 조절할 수 있어요.</p>
         </div>
 
         <div class="sp-section">
@@ -484,7 +490,7 @@
             <div class="sp-preset-btn" onclick="spScalePreset(80)">80%</div>
             <div class="sp-preset-btn" onclick="spScalePreset(85)">85%</div>
             <div class="sp-preset-btn" onclick="spScalePreset(90)">90%</div>
-            <div class="sp-scale-btn sel" onclick="spScalePreset(100)">100% 기본</div>
+            <div class="sp-preset-btn sel" onclick="spScalePreset(100)">100% 기본</div>
             <div class="sp-preset-btn" onclick="spScalePreset(110)">110%</div>
             <div class="sp-preset-btn" onclick="spScalePreset(120)">120%</div>
             <div class="sp-preset-btn" onclick="spScalePreset(130)">130%</div>
@@ -518,9 +524,13 @@
           <div id="gStatusText" style="font-size:14px;font-weight:700;color:var(--text1);margin-bottom:4px">Google 미연결</div>
           <div id="gStatusSub"  style="font-size:12px;color:var(--text3);margin-bottom:14px">연결하면 캘린더 일정이 자동으로 동기화돼요</div>
           <!-- 연결 버튼 -->
+          <div id="googleClientSetup" class="sp-inp-hint">
+            처음 연결할 때 Google Cloud의 데스크톱 앱용 OAuth JSON 파일을 선택하세요.
+            설정은 이 PC의 Windows 자격 증명 관리자에 저장됩니다.
+            <button id="googleClientChoose" type="button" class="sp-cancel-btn">OAuth JSON 선택</button>
+          </div>
           <button id="gConnectBtn" class="sp-connect-btn" onclick="doGoogleConnect()" style="margin-bottom:8px">
-            <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-                 style="width:16px;height:16px;vertical-align:middle;margin-right:6px" onerror="this.style.display='none'">
+            <span class="letter-g" aria-hidden="true">G</span>
             Google 계정으로 로그인
           </button>
           <!-- 연결 해제 버튼 (연결 시에만 표시) -->
@@ -539,9 +549,9 @@
           <div class="sp-field">
             <label class="sp-field-label">📅 Weekly Plan 폴더</label>
             <input class="sp-inp" id="spWeeklyId" type="text"
-              placeholder="드라이브 폴더 ID">
+              placeholder="Drive 폴더 주소 또는 ID">
             <p class="sp-inp-hint">
-              Drive에서 폴더 열기 → 주소창 URL 끝 부분이 ID예요<br>
+              첫 번째 Drive 위젯에 연결할 폴더의 주소를 붙여 넣으세요.<br>
               <span style="color:#7c3aed;font-family:monospace;font-size:11px">drive.google.com/drive/folders/<strong>여기가ID</strong></span>
             </p>
           </div>
@@ -588,7 +598,7 @@
               cursor:pointer;transition:all .15s;white-space:nowrap"
               onmouseover="this.style.opacity='0.88'"
               onmouseout="this.style.opacity='1'">
-              🔄 업데이트 확인
+              업데이트 확인
             </button>
           </div>
         </div>
@@ -597,22 +607,22 @@
         <div class="sp-section" style="margin-top:6px">
           <div class="sp-sec-title">백업 · 복원</div>
           <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text2);margin:8px 0 6px;cursor:pointer;user-select:none">
-            <input type="checkbox" id="spExportIncludeKeys" checked style="width:16px;height:16px;accent-color:#7c3aed">
+            <input type="checkbox" id="spExportIncludeKeys" style="width:16px;height:16px;accent-color:#7c3aed">
             API 키 포함 (Gemini)
           </label>
           <p style="font-size:11.5px;color:var(--text4);margin:0 0 10px;line-height:1.5">
-            다른 사람과 공유할 때는 키 포함을 해제하세요.
+            기본 백업에는 키가 포함되지 않아요. 대화와 메모가 담긴 파일은 안전하게 보관하세요.
           </p>
           <div style="display:flex;gap:8px;margin-bottom:4px">
             <button type="button" id="spExportBtn" style="
               flex:1;padding:10px;border-radius:11px;border:1px solid rgba(139,92,246,0.25);
               background:rgba(139,92,246,0.1);color:#6d28d9;font-size:13px;font-weight:600;cursor:pointer">
-              📤 보내기
+              백업 저장
             </button>
             <button type="button" id="spImportBtn" style="
               flex:1;padding:10px;border-radius:11px;border:1px solid rgba(139,92,246,0.25);
               background:rgba(139,92,246,0.1);color:#6d28d9;font-size:13px;font-weight:600;cursor:pointer">
-              📥 가져오기
+              백업 불러오기
             </button>
           </div>
         </div>
@@ -630,7 +640,7 @@
             transition:background .15s"
             onmouseover="this.style.background='rgba(239,68,68,0.14)'"
             onmouseout="this.style.background='rgba(239,68,68,0.07)'">
-            🗑 모든 데이터 초기화
+            모든 데이터 초기화
           </button>
         </div>
 
@@ -641,7 +651,7 @@
     <!-- 하단 버튼 -->
     <div class="sp-footer">
       <button class="sp-cancel-btn" onclick="closeSettings()">취소</button>
-      <button class="sp-apply-btn" onclick="applySettings()">✓ 적용</button>
+      <button class="sp-apply-btn" onclick="applySettings()">적용</button>
     </div>
 
   </div>
@@ -691,7 +701,7 @@
     </div>
     <div class="widget-source-field" id="wsfFolderWrap" style="display:none">
       <label for="wsfFolder">Drive 폴더 ID</label>
-      <input type="text" id="wsfFolder" maxlength="120" placeholder="폴더 ID">
+      <input type="text" id="wsfFolder" maxlength="120" placeholder="Drive 폴더 주소 또는 ID">
     </div>
     <div class="widget-source-field" id="wsfClockWrap" style="display:none">
       <label for="wsfClockTz">타임존</label>
@@ -732,6 +742,7 @@
       <button type="button" class="widget-edit-btn" id="wsfGeminiKeyGuide" style="margin-top:8px;width:100%">무료 키 발급 방법</button>
       <label for="wsfGeminiModel" style="margin-top:8px">모델</label>
       <select id="wsfGeminiModel"></select>
+      <p class="privacy-note">결제 미연결 무료 등급 프로젝트의 키만 사용하세요. 앱에서 과금 여부를 확인할 수 없습니다. 새 키는 Windows 자격 증명 관리자에 저장됩니다. 무료 등급 입력이 Google 제품 개선에 쓰일 수 있으니 민감한 자료는 보내지 마세요.</p>
       <button type="button" class="widget-edit-btn" id="wsfGeminiKeyClear" style="margin-top:8px;width:100%">API 키 초기화</button>
     </div>
     <div class="widget-source-actions">
@@ -752,7 +763,7 @@
       <li>위젯 ⚙ 설정에 키를 붙여넣고 저장합니다.</li>
     </ol>
     <div class="gem-guide-note">
-      교육청 관리 계정은 AI Studio가 차단된 경우가 많습니다. Gemini 키는 대시보드 Google 로그인과 별개이며, <strong>개인 Gmail</strong>으로 발급하는 것을 권장합니다.
+      무료 등급 프로젝트인지 확인하세요. 요청 한도는 AI Studio에서 확인할 수 있습니다. 기관 계정은 소속 기관의 정보 보호 지침을 따르세요.
     </div>
     <div class="widget-source-actions" style="margin-top:14px">
       <button type="button" class="widget-edit-btn is-active" id="geminiKeyGuideClose">확인</button>
@@ -777,7 +788,7 @@
       <span class="cep-drive-root-hint">비워두면 내 드라이브 전체에서 시작해요</span>
     </div>
     <div class="cep-tabs" id="cepTabs"></div>
-    <input type="text" class="cep-icon-search" id="cepIconSearch" placeholder="탭·이모지 검색" maxlength="32" autocomplete="off">
+    <input type="text" class="cep-icon-search" id="cepIconSearch" placeholder="아이콘 검색" maxlength="32" autocomplete="off">
     <div class="cep-icon-grid" id="cepIconGrid"></div>
     <div class="cep-name-wrap">
       <span class="cep-preview-icon" id="cepPreviewIcon">📚</span>
@@ -846,14 +857,17 @@
 
     <!-- 헤더 -->
     <div class="evd-header">
-      <span class="evd-header-title">📅 일정 추가</span>
+      <span class="evd-header-title" id="eventHeading">일정 추가</span>
       <div class="evd-close-btn" onclick="closeEvDialog()" title="닫기">✕</div>
     </div>
 
     <!-- 제목 -->
-    <input class="evd-title-input" id="evdTitle" placeholder="제목 추가" maxlength="200"
-           onkeydown="if(event.key==='Enter')document.getElementById('evdDate').focus()">
+    <div class="evd-title-row">
+      <input class="evd-title-input" id="evdTitle" placeholder="제목 추가" aria-label="일정 제목" maxlength="200"
+             onkeydown="if(event.key==='Enter')document.getElementById('evdDate').focus()">
+    </div>
 
+    <label class="calendar-destination">저장 위치 <select id="evdTarget"><option value="pc">이 PC</option><option value="google">Google 캘린더</option></select></label>
     <!-- 종일 토글 -->
     <div class="evd-allday-row">
       <input type="checkbox" class="evd-allday-chk" id="evdAllDay" onchange="evdToggleAllDay()">
@@ -922,7 +936,7 @@
     <div class="evd-footer">
       <button class="evd-btn-cancel" onclick="closeEvDialog()">취소</button>
       <button class="evd-btn-save" id="evdSaveBtn" onclick="saveEvDialog()">
-        <span id="evdSaveTxt">💾 저장</span>
+        <span id="evdSaveTxt">저장</span>
       </button>
     </div>
 
@@ -1001,5 +1015,38 @@
 </div>
 
 <script type="module" src="./app.js"></script>
+<dialog id="firstSteps" class="desk-dialog" aria-labelledby="welcomeTitle">
+  <div class="welcome-art" aria-hidden="true">
+    <div class="mini-plan"><div></div><div></div><div></div><div></div><div></div></div>
+    <svg class="ui-ico"><use href="./ui-icons.svg#check"/></svg>
+  </div>
+  <h2 id="welcomeTitle">나만의 업무 대시보드</h2>
+  <p>로그인 없이 바로 시작하세요. Google 연결은 설정에서 언제든 할 수 있어요.</p>
+  <ul class="intro-list">
+    <li><svg class="ui-ico"><use href="./ui-icons.svg#panel-top"/></svg><div><b>원하는 크기로</b><p>창 가장자리를 끌면 다음에도 그 자리에서 열려요.</p></div></li>
+    <li><svg class="ui-ico"><use href="./ui-icons.svg#folder-open"/></svg><div><b>바로가기는 한곳에</b><p>파일과 폴더를 끌어 놓고 Ctrl + K로 찾아보세요.</p></div></li>
+    <li><svg class="ui-ico"><use href="./ui-icons.svg#calendar-plus"/></svg><div><b>일정은 내 PC에</b><p>달력에서 날짜를 고르고 + 를 눌러 저장하세요.</p></div></li>
+  </ul>
+  <div class="desk-actions"><button id="startSettings">먼저 설정하기</button><button class="primary" id="startNow" autofocus>바로 시작</button></div>
+</dialog>
+<dialog class="desk-dialog" id="finder" aria-label="바로가기 및 위젯 찾기">
+  <div class="search-row"><svg class="ui-ico"><use href="./ui-icons.svg#search"/></svg><input id="query" autofocus placeholder="바로가기, 할 일, 위젯 찾기" aria-label="찾을 이름"><button data-close>Esc</button></div>
+  <div id="matches"></div>
+</dialog>
+<dialog class="desk-dialog" id="planner" aria-labelledby="planTitle">
+  <div class="desk-heading"><svg class="ui-ico"><use href="./ui-icons.svg#sparkles"/></svg><h2 id="planTitle">AI 일정 정리</h2><button data-close aria-label="닫기">✕</button></div>
+  <p>메모에서 일정과 할 일을 찾아요. 초안을 열어 직접 저장할 수 있어요.</p>
+  <textarea id="planText" autofocus maxlength="4000" aria-label="정리할 메모" placeholder="예) 다음 주 화요일 오후 2시 회의실에서 팀 미팅. 월요일까지 자료 준비하기."></textarea>
+  <p class="privacy-note">입력한 메모와 오늘 날짜만 Gemini에 1회 전송해요. 무료 등급 자료는 Google 제품 개선에 사용될 수 있어요. 개인·학교·회사 정보는 넣지 마세요.</p>
+  <div class="desk-actions"><button id="planLimit">AI Studio 한도 확인 ↗</button><button id="planSubmit" class="primary">초안 만들기</button></div>
+  <p id="planStatus" role="status"></p><div id="drafts"></div>
+</dialog>
+<dialog class="desk-dialog" id="confirmChange" aria-labelledby="confirmTitle">
+  <h2 id="confirmTitle"></h2>
+  <form method="dialog" class="desk-actions">
+    <button value="cancel" autofocus>취소</button>
+    <button value="accept" class="primary">삭제</button>
+  </form>
+</dialog>
 </body>
 </html>

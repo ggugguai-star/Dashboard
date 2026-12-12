@@ -13,11 +13,13 @@ import {
 } from './gemini.js';
 
 describe('buildGenerateUrl', () => {
-  it('builds stream URL with key', () => {
+  it('keeps the key out of the stream URL', () => {
     const url = buildGenerateUrl('gemini-2.5-flash-lite', true, 'test-key');
     assert.ok(url.includes('streamGenerateContent'));
     assert.ok(url.includes('alt=sse'));
-    assert.ok(url.includes('key=test-key'));
+    assert.ok(!url.includes('test-key'));
+    assert.equal(new URL(url).searchParams.has('key'), false);
+    assert.ok(url.includes(DEFAULT_GEMINI_MODEL));
   });
 
   it('builds non-stream URL', () => {

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "업무 대시보드",
-  "version": "3.6.1",
+  "version": "3.8.0",
   "identifier": "com.work.dashboard",
   "build": {
     "frontendDist": "../src"
@@ -14,11 +14,11 @@
         "title": "업무 대시보드",
         "width": 1280,
         "height": 800,
-        "minWidth": 800,
-        "minHeight": 600,
+        "minWidth": 480,
+        "minHeight": 440,
         "decorations": false,
         "transparent": false,
-        "skipTaskbar": true,
+        "skipTaskbar": false,
         "visible": true,
         "resizable": true,
         "center": true
@@ -61,11 +61,11 @@
       "open": "(ms-screenclip:|https?://|mailto:|tel:|file:|[a-zA-Z]:[/\\\\]|\\\\\\\\).*"
     },
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhBRTQ1RDU3RDFDQzUzNzYKUldSMlU4elJWMTNraXNhNFlvS3pqR0ZkUUFWeGF0cm5FMzRTeHoxQWJ5VmNlTnV6T3pUaWNGanIK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJBQzRGMTlDMDY2NThBMTgKUldRWWltVUduUEhFdXF0Y29tWkg2dHBrbE9oR1dBSWlVTkZ5TVZBeU4xa213SjFkdmljaWlpdzkK",
       "endpoints": [
-        "https://github.com/ggugguai-star/Dashboard/releases/latest/download/latest.json",
-        "https://raw.githubusercontent.com/ggugguai-star/Dashboard/main/latest.json",
-        "https://cdn.jsdelivr.net/gh/ggugguai-star/Dashboard@main/latest.json"
+        "https://github.com/ggugguai-star/Dashboard/releases/latest/download/dashboard-v2.json",
+        "https://raw.githubusercontent.com/ggugguai-star/Dashboard/main/dashboard-v2.json",
+        "https://cdn.jsdelivr.net/gh/ggugguai-star/Dashboard@main/dashboard-v2.json"
       ],
       "windows": {
         "installMode": "quiet"

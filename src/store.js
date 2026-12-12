@@ -28,12 +28,12 @@ const WIDGET_DEFAULTS = {
   gsheets: { w: 3, h: 3, minW: 2, minH: 2 },
   gslides: { w: 3, h: 3, minW: 2, minH: 2 },
   gdocs: { w: 3, h: 3, minW: 2, minH: 2 },
-  category: { w: 2, h: 2, minW: 2, minH: 2 },
+  category: { w: 3, h: 3, minW: 2, minH: 2 },
   clock: { w: 2, h: 2, minW: 2, minH: 2 },
   sticky: { w: 2, h: 2, minW: 2, minH: 2 },
   pomodoro: { w: 2, h: 2, minW: 2, minH: 2 },
   dday: { w: 2, h: 2, minW: 2, minH: 2 },
-  weather: { w: 3, h: 2, minW: 2, minH: 2 },
+  weather: { w: 3, h: 3, minW: 2, minH: 2 },
   gemini: { w: 4, h: 3, minW: 3, minH: 2 },
 };
 
@@ -64,7 +64,8 @@ const WIDGET_TITLES = {
   gemini: 'Gemini',
 };
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+import { DEFAULT_GEMINI_MODEL } from './gemini.js';
+export { DEFAULT_GEMINI_MODEL };
 
 function stateWidgetsToLayout(widgets) {
   if (!Array.isArray(widgets)) return [];
@@ -89,22 +90,12 @@ function applyLayoutToStateWidgets(widgets, layout) {
   });
 }
 
-const LEGACY_WIDGET_H = {
-  calendar: 4,
-  todo: 4,
-  gemini: 4,
-};
-
 function enrichWidget(widget) {
   const d = WIDGET_DEFAULTS[widget.type] || { w: 2, h: 2, minW: 2, minH: 2 };
   const minW = d.minW;
   const minH = d.minH;
   let w = Math.max(widget.w ?? d.w, minW);
-  let h = Math.max(widget.h ?? d.h, minH);
-  const legacyH = LEGACY_WIDGET_H[widget.type];
-  if (legacyH && (widget.h ?? legacyH) >= legacyH && d.h < legacyH) {
-    h = Math.max(d.h, minH);
-  }
+  const h = Math.max(widget.h ?? d.h, minH);
   const title = widget.title || WIDGET_TITLES[widget.type] || widget.id;
   return {
     ...widget,
@@ -192,7 +183,7 @@ export function seedDefaultWidgets(state) {
     {
       id: 'cat-1',
       type: 'category',
-      title: '카테고리 1',
+      title: '자주 쓰는 파일',
       color: '#ffb3b3',
       icon: '📁',
       items: [],
@@ -201,7 +192,7 @@ export function seedDefaultWidgets(state) {
     {
       id: 'cat-2',
       type: 'category',
-      title: '카테고리 2',
+      title: '즐겨찾는 링크',
       color: '#b3d9ff',
       icon: '📂',
       items: [],
@@ -522,16 +513,16 @@ async function rotateBackups(fs) {
       const to = `${STATE_FILE}.bak.${i + 1}`;
       if (!(await fs.exists(from, { baseDir: BaseDirectory.AppData }))) continue;
       await fs.copyFile(from, to, {
-        fromBaseDir: BaseDirectory.AppData,
-        toBaseDir: BaseDirectory.AppData,
+        fromPathBaseDir: BaseDirectory.AppData,
+        toPathBaseDir: BaseDirectory.AppData,
       });
       await fs.remove(from, { baseDir: BaseDirectory.AppData });
     }
 
     if (await fs.exists(STATE_FILE, { baseDir: BaseDirectory.AppData })) {
       await fs.copyFile(STATE_FILE, `${STATE_FILE}.bak.1`, {
-        fromBaseDir: BaseDirectory.AppData,
-        toBaseDir: BaseDirectory.AppData,
+        fromPathBaseDir: BaseDirectory.AppData,
+        toPathBaseDir: BaseDirectory.AppData,
       });
     }
   } catch (err) {
@@ -546,39 +537,46 @@ async function writeStateAtomic(fs, state) {
     const json = `${JSON.stringify(state, null, 2)}\n`;
     await fs.writeTextFile(STATE_TMP, json, { baseDir: BaseDirectory.AppData });
     await rotateBackups(fs);
-    const tmpExists = await fs.exists(STATE_TMP, { baseDir: BaseDirectory.AppData });
-    const mainExists = await fs.exists(STATE_FILE, { baseDir: BaseDirectory.AppData });
-    if (mainExists) {
-      await fs.remove(STATE_FILE, { baseDir: BaseDirectory.AppData });
-    }
-    if (tmpExists) {
-      await fs.rename(STATE_TMP, STATE_FILE, {
-        oldPathBaseDir: BaseDirectory.AppData,
-        newPathBaseDir: BaseDirectory.AppData,
-      });
-    }
+    // Same-volume rename replaces the previous file. Never delete the only good copy first.
+    await fs.rename(STATE_TMP, STATE_FILE, {
+      oldPathBaseDir: BaseDirectory.AppData,
+      newPathBaseDir: BaseDirectory.AppData,
+    });
   });
 }
 
 /** Tauri AppData에서 상태 로드. 없으면 localStorage 마이그레이션 시도. */
+export async function readRecoverableState(readFile) {
+  const files = [STATE_FILE, STATE_TMP, ...Array.from({ length: BACKUP_COUNT }, (_, i) => STATE_FILE + '.bak.' + (i + 1))];
+  let damaged = false;
+  for (const path of files) {
+    const raw = await readFile(path);
+    if (raw == null) continue;
+    const state = parseStateJson(raw);
+    if (Array.isArray(state?.widgets) && state.widgets.every(w => w && typeof w.id === 'string' && w.type)) {
+      return { state, path };
+    }
+    damaged = true;
+  }
+  if (damaged) throw new Error('저장 파일을 읽을 수 없습니다. 원본을 보존했습니다.');
+  return null;
+}
+
 export async function loadState() {
   try {
     const fs = await getFsApi();
     await ensureAppDataDir(fs);
-
-    const raw = await fs.readTextFile(STATE_FILE, {
-      baseDir: fs.BaseDirectory.AppData,
-    }).catch(() => null);
-
-    if (raw) {
-      const parsed = parseStateJson(raw);
-      if (parsed) {
-        return ensureWidgetStateSeeded(applyMigrationIdempotent(parsed));
-      }
+    const options = { baseDir: fs.BaseDirectory.AppData };
+    const found = await readRecoverableState(async path =>
+      await fs.exists(path, options) ? fs.readTextFile(path, options) : null);
+    if (found) {
+      if (found.path !== STATE_FILE) window.dispatchEvent(new CustomEvent('dashboard-recovered'));
+      return ensureWidgetStateSeeded(applyMigrationIdempotent(found.state));
     }
 
     return ensureWidgetStateSeeded(await migrateFromLocalStorage());
   } catch (err) {
+    if (typeof window !== 'undefined' && window.__TAURI__) throw err;
     console.warn('[store] loadState FS failed, using localStorage fallback:', err);
     const snap = collectLocalStorageSnapshot();
     return ensureWidgetStateSeeded(
@@ -611,7 +609,7 @@ export async function saveState(state, options = {}) {
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     saveTimer = null;
-    run().catch((err) => console.warn('saveState error:', err));
+    run().catch(() => window.dispatchEvent(new Event('dashboard-save-error')));
   }, SAVE_DEBOUNCE_MS);
 }
 
@@ -659,10 +657,11 @@ export async function migrateFromLocalStorage() {
 }
 
 /** 단계 13 UI 대비 골격 — 키 제외 옵션 */
-export function exportState(state, { includeKeys = true } = {}) {
+export function exportState(state, { includeKeys = false } = {}) {
   const out = cloneState(state);
-  if (!includeKeys && out.secrets) {
+  if (!includeKeys) {
     out.secrets = {};
+    if (out.settings) delete out.settings.geminiApiKey;
   }
   return JSON.stringify(out, null, 2);
 }
@@ -728,7 +727,7 @@ export function createWidget(type, widgets) {
     return {
       ...base,
       title: WIDGET_TITLES.dday,
-      config: { date: '2026-12-31', label: '마감' },
+      config: { date: new Date().getFullYear() + '-12-31', label: '마감' },
     };
   }
   if (type === 'weather') {
@@ -818,17 +817,10 @@ export function updateWidgetSource(state, widgetId, patch) {
   return next;
 }
 
-/** secrets 부분 갱신 (Gemini API 키는 settings·localStorage에도 백업) */
+// Legacy state readers may still contain a key. New credentials are saved by the native service.
 export function updateStateSecrets(state, patch) {
   const next = cloneState(state);
   next.secrets = { ...(next.secrets || {}), ...patch };
-  if (patch.geminiApiKey !== undefined) {
-    next.settings = { ...(next.settings || {}), geminiApiKey: patch.geminiApiKey };
-    if (typeof localStorage !== 'undefined') {
-      if (patch.geminiApiKey) localStorage.setItem('geminiApiKey', patch.geminiApiKey);
-      else localStorage.removeItem('geminiApiKey');
-    }
-  }
   return next;
 }
 
@@ -860,7 +852,7 @@ export function createGeminiChat(state, widgetId) {
   const next = cloneState(state);
   if (!Array.isArray(next.geminiChats)) next.geminiChats = [];
   const widget = next.widgets.find((w) => w.id === widgetId);
-  const model = widget?.config?.model || DEFAULT_GEMINI_MODEL;
+  const model = DEFAULT_GEMINI_MODEL;
   const now = new Date().toISOString();
   const chat = {
     id: generateChatId(),
@@ -947,7 +939,10 @@ export function validateImportState(parsed) {
   if (typeof parsed.schema === 'number' && parsed.schema > SCHEMA_VERSION) {
     return { ok: false, error: 'Unsupported schema version' };
   }
-  if (!Array.isArray(parsed.widgets)) {
+  if (!Array.isArray(parsed.widgets) || parsed.widgets.some(w =>
+    !w || !Object.hasOwn(WIDGET_DEFAULTS,w.type) || typeof w.id !== 'string'
+    || !/^[A-Za-z0-9_-]+$/.test(w.id) || (w.items != null && !Array.isArray(w.items)))
+    || new Set(parsed.widgets.map(w => w.id)).size !== parsed.widgets.length) {
     return { ok: false, error: 'Invalid state JSON' };
   }
   return { ok: true };

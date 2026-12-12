@@ -48,13 +48,13 @@ async function main() {
     process.exit(1);
   }
 
-  // 정적: pubkey · latest.json
+  // 정적: pubkey · dashboard-v2.json
   try {
     const conf = JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8'));
     const pubkey = conf?.plugins?.updater?.pubkey?.trim() || '';
     const endpoints = conf?.plugins?.updater?.endpoints || [];
     record('P3-updater-pubkey', pubkey.length > 20, `len=${pubkey.length}`);
-    record('P3-updater-endpoint', endpoints.length > 0 && String(endpoints[0]).includes('latest.json'),
+    record('P3-updater-endpoint', endpoints.length > 0 && String(endpoints[0]).includes('dashboard-v2.json'),
       endpoints[0] || 'none');
   } catch (e) {
     record('P3-updater-pubkey', false, String(e));
@@ -62,7 +62,7 @@ async function main() {
   }
 
   try {
-    let latestRaw = fs.readFileSync(path.join(root, 'latest.json'), 'utf8');
+    let latestRaw = fs.readFileSync(path.join(root, 'dashboard-v2.json'), 'utf8');
     if (latestRaw.charCodeAt(0) === 0xfeff) latestRaw = latestRaw.slice(1);
     const latest = JSON.parse(latestRaw);
     const win = latest?.platforms?.['windows-x86_64'];

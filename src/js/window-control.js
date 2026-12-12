@@ -1,70 +1,86 @@
-/* ════════════════════════════════════════════════════════════════
-   창 제어 — app.js 에서 분리 (동작 100% 동일)
-   snapToCurrentMonitor 는 export → app.js 가 import 해 window 전역 노출 블록에 포함.
-   tInvoke 는 app.js 와 독립적으로 이 모듈 자체 1줄 헬퍼를 사용한다.
-════════════════════════════════════════════════════════════════ */
-const tInvoke = (cmd, args, opts) => window.__TAURI__.core.invoke(cmd, args, opts);
+// Tauri stores the normal bounds, including their monitor, on clean exit.
+export function initialBounds(area, size, scale, legacy) {
+  if (!area?.size?.width || !area.size.height) return null;
+  const { width: w, height: h } = area.size;
+  const full = legacy && size.width >= w - 2 && size.height >= h - 2;
+  if (!full && size.width <= w && size.height <= h) return null;
+  const width = Math.min(Math.round(1280 * scale), Math.round(w * .9));
+  const height = Math.min(Math.round(800 * scale), Math.round(h * .9));
+  return { width, height, x: area.position.x + Math.round((w - width) / 2),
+    y: area.position.y + Math.round((h - height) / 2) };
+}
 
-/* ════════════════════════════════════════════════════════════════
-   창 제어 — 멀티모니터 스냅 + 이동 후 현재 모니터 워크에리어 핏
-   원래 Electron 동작: 창을 드래그하면 해당 모니터 workArea 전체를 채운다.
-   Tauri: tauri://move 이벤트 → 400ms 디바운스 → snapToCurrentMonitor()
-════════════════════════════════════════════════════════════════ */
-
-/** current_monitor → 작업 영역(Physical). workArea 우선, 없으면 screen.avail* × scaleFactor */
-function monitorWorkArea(mon) {
-  const wa = mon?.workArea;
-  if (wa?.position && wa?.size?.width > 0 && wa?.size?.height > 0) {
-    return { pos: wa.position, size: wa.size, source: 'workArea' };
-  }
-  const scale = mon?.scaleFactor || window.devicePixelRatio || 1;
-  const s = window.screen;
-  return {
-    pos: { x: Math.round(s.availLeft * scale), y: Math.round(s.availTop * scale) },
-    size: { width: Math.round(s.availWidth * scale), height: Math.round(s.availHeight * scale) },
-    source: 'avail',
+export async function initWindowControls(notify) {
+  const tauri = window.__TAURI__;
+  if (!tauri?.window) return;
+  const win = tauri.window.getCurrentWindow();
+  const safe = fn => async () => {
+    try { await fn(); } catch (e) { notify('창 조절 실패 · ' + String(e).slice(0, 100)); }
   };
-}
-
-/**
- * 현재 창이 위치한 모니터의 workArea 를 꽉 채우도록 창 크기·위치를 설정한다.
- * @param {boolean} [animate=false] - true 면 애니메이션 트랜지션 적용 (미사용)
- */
-async function snapToCurrentMonitor() {
-  try {
-    const w = window.__TAURI__.window.getCurrentWindow();
-    const mon = await tInvoke('plugin:window|current_monitor');
-    if (!mon) return;
-    const { pos, size, source } = monitorWorkArea(mon);
-    if (!size?.width || !size?.height) return;
-    await w.setPosition({ type: 'Physical', x: pos.x, y: pos.y });
-    await w.setSize({ type: 'Physical', width: size.width, height: size.height });
-    console.info('[WindowSnap]', source, size.width, '×', size.height, 'at', pos.x, pos.y);
-  } catch (e) {
-    console.warn('[WindowSnap]', e);
-  }
-}
-
-/* 초기 스냅 — 앱 로드 완료 후 현재 모니터 workArea 에 맞춤 */
-window.addEventListener('DOMContentLoaded', () => {
-  snapToCurrentMonitor().catch(() => {});
-}, { once: true });
-
-/* 이동 후 스냅 — 드래그 완료 후 400ms 디바운스 */
-(async () => {
-  const win        = window.__TAURI__.window.getCurrentWindow();
-  let   snapTimer  = null;
-  let   isSnapping = false;
-
-  win.listen('tauri://move', () => {
-    if (isSnapping) return;
-    clearTimeout(snapTimer);
-    snapTimer = setTimeout(async () => {
-      isSnapping = true;
-      await snapToCurrentMonitor().catch(() => {});
-      setTimeout(() => { isSnapping = false; }, 600);
-    }, 400);
+  const max = document.getElementById('winMax');
+  document.getElementById('winMin').onclick = safe(() => win.minimize());
+  document.getElementById('winHide').onclick = safe(() => win.hide());
+  max.onclick = safe(() => win.toggleMaximize());
+  const update = safe(async () => {
+    const full = await win.isMaximized();
+    const width = window.innerWidth;
+    const selected = full ? 3 : (width < 631 ? 0 : width < 950 ? 1 : 2);
+    document.querySelectorAll('.window-presets button').forEach((btn,i) =>
+      btn.setAttribute('aria-pressed',String(i === selected)));
+    document.getElementById('currentSize').textContent = '현재 창  ' + width + ' × ' + window.innerHeight;
+    document.body.classList.toggle('is-maximized', full);
+    max.title = full ? '이전 크기로 복원' : '최대화';
+    max.setAttribute('aria-label', max.title);
+    max.querySelector('use').setAttribute('href', './ui-icons.svg#' + (full ? 'copy' : 'square'));
   });
-})();
-
-export { snapToCurrentMonitor };
+  for (const side of ['North','South','East','West','NorthEast','SouthEast','NorthWest','SouthWest']) {
+    const edge = document.createElement('div');
+    edge.className = 'window-edge ' + side;
+    edge.onmousedown = e => {
+      if (e.button === 0) void safe(() => win.startResizeDragging(side))();
+    };
+    document.body.append(edge);
+  }
+  await safe(async () => {
+    let timer;
+    const schedule = () => {
+      clearTimeout(timer);
+      timer = setTimeout(safe(async () => {
+        if (!await win.isMinimized()) await tauri.core.invoke('plugin:window-state|save_window_state');
+      }), 450);
+    };
+    await win.onResized(() => { void update(); schedule(); });
+    await win.onMoved(schedule);
+    document.querySelectorAll('.window-presets button').forEach(btn => {
+      btn.onclick = safe(async () => {
+        const full = await win.isMaximized();
+        if (btn.dataset.size === 'full') {
+          if (!full) await win.toggleMaximize();
+          return;
+        }
+        const mon = await tauri.window.currentMonitor();
+        if (!mon?.workArea) return;
+        if (full) await win.unmaximize();
+        const { size, position } = mon.workArea;
+        const [w,h] = btn.dataset.size.split(',').map(Number);
+        const width = Math.min(Math.round(w * mon.scaleFactor),size.width);
+        const height = Math.min(Math.round(h * mon.scaleFactor),size.height);
+        await win.setSize(new tauri.dpi.PhysicalSize(width,height));
+        await win.setPosition(new tauri.dpi.PhysicalPosition(position.x+Math.floor((size.width-width)/2),
+          position.y+Math.floor((size.height-height)/2)));
+        await update();
+      });
+    });
+    if (!await win.isMaximized()) {
+      const mon = await tauri.window.currentMonitor();
+      const bounds = initialBounds(mon?.workArea, await win.innerSize(), mon?.scaleFactor || 1,
+        !localStorage.getItem('freeWindow'));
+      if (bounds) {
+        await win.setSize(new tauri.dpi.PhysicalSize(bounds.width, bounds.height));
+        await win.setPosition(new tauri.dpi.PhysicalPosition(bounds.x, bounds.y));
+      }
+    }
+    localStorage.setItem('freeWindow', '1');
+    await update();
+  })();
+}

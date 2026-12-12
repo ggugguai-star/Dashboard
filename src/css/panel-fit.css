@@ -1,0 +1,120 @@
+/* 편집창의 입력칸과 동작 버튼은 원래 높이를 유지하고 그림 목록부터 줄인다. */
+.cep-panel, .icp-popup {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cep-panel > *, .icp-popup > * { flex-shrink: 0; min-width: 0; }
+#cepIconGrid, #icpGrid {
+  flex-shrink: 1;
+  min-height: 48px;
+  align-content: start;
+  scrollbar-width: thin;
+}
+#cepIconGrid { grid-template-columns: repeat(auto-fit, 32px) !important; }
+#icpGrid { grid-template-columns: repeat(auto-fit, 38px) !important; }
+.cep-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-block: 1px; }
+.icp-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cep-tab, .icp-tab { font-size: 12px; }
+.cep-name-wrap > div, .cep-name-input, .widget-source-field input,
+.search-row input, .wsf-weather-search-row > input { min-width: 0; }
+.widget-source-field input[type=checkbox] {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  padding: 0;
+}
+.wsf-weather-search-row > button { flex: none; }
+#matches, #drafts { grid-template-columns: minmax(0, 1fr); overscroll-behavior: contain; }
+#matches button, #drafts button { height: auto; min-height: 40px; overflow-wrap: anywhere; }
+#matches button small { max-width: 40%; }
+#drafts button { grid-template-columns: minmax(0, 1fr) auto; }
+.desk-dialog .ui-ico { flex: none; }
+.desk-dialog :is(p, h2), .widget-source-panel, .sp-body { overflow-wrap: anywhere; }
+#drvMovePanel { max-height: min(520px, calc(100dvh - 24px)) !important; overflow-wrap: anywhere; }
+#drvMovePanel > :not(#drvMoveFolderList) { flex-shrink: 0; }
+#drvMoveFolderList { min-height: 72px; }
+
+@media (max-height: 620px) {
+  .settings-overlay { padding: 10px; }
+  .settings-overlay .settings-panel { height: calc(100dvh - 20px); max-height: calc(100dvh - 20px); }
+  .sp-header { padding: 10px 18px 7px; }
+  .settings-panel .sp-tabs { margin: 6px 14px 0; }
+  .sp-body { padding: 10px 16px; }
+  .sp-footer { padding: 8px 16px 10px; }
+  .sp-section { margin-bottom: 12px; }
+  .sp-section:last-child { margin-bottom: 0; }
+  .sp-sec-title { margin-bottom: 6px; }
+  .window-presets button { padding-block: 6px; }
+  #sppane-display .privacy-note { margin-top: 5px; }
+  .sp-scale-row { margin-bottom: 6px; }
+  .sp-scale-presets { gap: 3px; }
+  .sp-preset-btn { flex: 1 0 auto; padding-inline: 4px; text-align: center; }
+  .cep-panel { padding: 12px 15px; gap: 6px; max-height: calc(100dvh - 20px); }
+  .cep-color-row { gap: 2px; }
+  .cep-color-swatch { flex: 1; min-width: 16px; max-width: 22px; height: auto; aspect-ratio: 1; }
+  .cep-drive-root-wrap.cep-drive-show {
+    display: grid;
+    grid-template-columns: auto minmax(0,1fr);
+    align-items: center;
+    column-gap: 8px;
+  }
+  .cep-drive-root-hint { grid-column: 1 / -1; }
+  .cep-drive-root-input { min-width: 0; }
+  .widget-type-panel, .widget-source-panel { padding: 14px 18px; }
+  .widget-type-panel h3, .widget-source-panel h3 { margin-bottom: 10px; }
+  .widget-type-grid { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 6px; }
+  .widget-type-opt { min-height: 66px; padding-block: 4px; gap: 2px; }
+  .widget-type-panel .widget-source-actions { margin-top: 10px !important; }
+  .widget-source-panel .widget-source-actions {
+    position: sticky;
+    bottom: -14px;
+    background: var(--bg-elevated, white);
+    padding-block: 9px 14px;
+    margin-bottom: -14px;
+    border-top: 1px solid var(--line);
+  }
+  .widget-source-panel { scroll-padding-block: 12px 66px; }
+  .widget-source-field { margin-bottom: 6px; }
+  .widget-source-field :is(input:not([type=checkbox]),select) { min-height: 34px; padding-block: 6px; }
+  #wsfGeminiWrap { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; }
+  #wsfGeminiWrap > * { grid-column: 1 / -1; margin: 0 !important; }
+  #wsfGeminiWrap #wsfGeminiKey { grid-column: 1; }
+  #wsfGeminiWrap #wsfGeminiKeyGuide { grid-column: 2; }
+  #wsfGeminiWrap .privacy-note { line-height: 1.45; margin-block: 3px !important; }
+  #wsfGeminiWrap .widget-edit-btn { min-height: 32px; font-size: 13px; padding-inline: 12px; }
+  #widgetSourceDialog .widget-source-actions { margin-top: 6px; }
+  #planText { min-height: 90px; margin-top: 12px; }
+  #planner .desk-actions { margin-top: 12px; }
+  #matches { max-height: min(60dvh, calc(100dvh - 148px)); }
+}
+
+@media (max-height: 490px) {
+  #evDialog .evd-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 24px;
+    padding-block: 12px;
+  }
+  #evDialog .evd-panel > * { grid-column: 1 / -1; }
+  #evDialog .calendar-destination { grid-column: 1; }
+  #evDialog .evd-allday-row { grid-column: 2; }
+  #evDialog .evd-panel > :has(> #evdColorRow) { display: flex; align-items: center; gap: 9px; padding-block: 4px; }
+  #evDialog .evd-panel > :has(> #evdColorRow) > :first-child { margin-bottom: 0 !important; }
+  #evdColorRow { padding-left: 0; }
+  #evDialog .evd-textarea { height: 38px; }
+  #cepIconGrid { grid-template-columns: repeat(auto-fit, 29px) !important; padding-inline: 3px; }
+  .cep-icon-btn { width: 29px; height: 29px; }
+  .cep-panel:has(.cep-drive-show) #cepIconGrid { max-height: 68px; }
+}
+
+/* 고정된 팝업 좌표가 창을 줄인 뒤 바깥에 남는 경우를 방지한다. */
+@media (max-height: 700px), (max-width: 1000px) {
+  #evdDatePicker, #evdTimePicker, #alarmMiniPopup, #renamePopup {
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    max-width: calc(100vw - 20px);
+    max-height: min(310px, calc(100dvh - 20px));
+  }
+  #evdTimePicker.tp-dual { width: 224px; }
+}

@@ -1,0 +1,84 @@
+import assert from 'node:assert/strict';
+import {setTimeout as delay} from 'node:timers/promises';
+
+export async function verifyWidgets(p, {cells, snap, readState, until, evidence}) {
+  const card = type => p.locator(cells+'[data-widget-type="'+type+'"]').last();
+  const click = selector => p.locator(selector).click();
+  const settings = async type => {
+    await card(type).locator('.ch-gear').click();
+    await p.locator('#widgetSourceDialog.open').waitFor();
+  };
+  const save = async () => {
+    await click('#widgetSourceSave');
+    await p.locator('#widgetSourceDialog.open').waitFor({state:'hidden'});
+    await delay(350);
+  };
+  await card('todo').locator('.todo-chk').click();
+  await card('todo').locator('.todo-item.done').waitFor();
+  await card('todo').locator('.todo-chk').click();
+  await card('gsheets').locator('.connect-action').click();
+  await p.locator('#sppane-google.sp-pane-active').waitFor();
+  await click('.sp-close');
+  await card('drive').locator('.connect-action').click();
+  await p.locator('#wsfFolder').waitFor();
+  await click('#widgetSourceCancel');
+  await click('#quickAdd');
+  await snap(p,'09-picker');
+  const types = await p.locator('#widgetTypePicker .widget-type-opt').evaluateAll(rows=>rows.map(e=>e.dataset.widgetType));
+  assert.equal(new Set(types).size,13);
+  await click('#widgetTypeCancel');
+  evidence.added = [];
+  for (const type of types) {
+    const n = await p.locator(cells).count();
+    await click('#quickAdd');
+    await click('.widget-type-opt[data-widget-type="'+type+'"]');
+    await p.locator(cells).nth(n).waitFor({state:'attached'});
+    await until(async ()=>(await readState()).widgets.length===n+1,'add '+type);
+    assert.ok(await card(type).locator(':scope > .gc, :scope > .cat-panel, :scope > .cat-zone').count());
+    evidence.added.push(type);
+  }
+  await snap(p,'10-all');
+  await card('clock').locator('.local-clock-time').waitFor();
+  await settings('clock');
+  await p.locator('#wsfClockFmt24').uncheck();
+  await save();
+  await settings('dday');
+  await p.locator('#wsfDdayDate').fill('2030-04-20');
+  await p.locator('#wsfDdayLabel').fill('기한 점검');
+  await save();
+  await card('dday').locator('.local-dday-label').filter({hasText:'기한 점검'}).waitFor();
+  await settings('pomodoro');
+  await p.locator('#wsfPomoWork').fill('15');
+  await save();
+  const pomo = card('pomodoro');
+  await pomo.locator('.local-pomo-btns button').first().click();
+  await pomo.locator('.local-pomo-phase').filter({hasText:'집중'}).waitFor();
+  await delay(1200);
+  await pomo.locator('.local-pomo-btns button').first().click();
+  const paused = await pomo.locator('.local-pomo-time').innerText();
+  assert.notEqual(paused,'15:00');
+  await delay(1100);
+  assert.equal(await pomo.locator('.local-pomo-time').innerText(),paused);
+  await pomo.locator('.local-pomo-btns button').first().click();
+  assert.notEqual(await pomo.locator('.local-pomo-time').innerText(),'15:00');
+  await pomo.locator('.local-pomo-btns button').last().click();
+  await pomo.locator('.local-pomo-time').filter({hasText:'15:00'}).waitFor();
+  await card('sticky').locator('textarea').fill('스티키 메모 점검');
+  await until(async ()=>(await readState()).widgets.some(w=>w.text==='스티키 메모 점검'),'sticky persistence');
+  await settings('weather');
+  await p.locator('#wsfWeatherLoc').waitFor();
+  await click('#widgetSourceCancel');
+  await snap(p,'11-widgets');
+  const extra=await card('gemini').getAttribute('data-widget-id');
+  await click('#quickSettings');
+  await click('.sp-tab[data-tab="widgets"]');
+  const del=p.locator('.sp-widget-row[data-widget-id="'+extra+'"] .del');
+  await del.click();
+  await click('#confirmChange [value=cancel]');
+  assert.equal(await p.locator(cells).count(),20);
+  await del.click();
+  await click('#confirmChange [value=accept]');
+  await until(async ()=>(await readState()).widgets.length===19,'confirmed deletion');
+  await click('.sp-close');
+  evidence.localWidgets = true;
+}

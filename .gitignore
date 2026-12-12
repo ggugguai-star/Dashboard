@@ -26,3 +26,16 @@ MDs_pipeline_bak_*/
 _pre_reset_backup/
 *.bak
 requirements-dev.txt
+
+# Local build, test evidence and credentials
+/src/vendor/
+/Context/
+/Outputs/
+/.codex/
+/.claude/
+/_pre*/
+*.dpapi
+*.pem
+*.key
+client_secret*.json
+src/google-oauth.local.js

@@ -40,21 +40,22 @@ function assertNoOverlaps(widgets) {
 }
 
 describe('buildStateFromLocalStorage', () => {
-  it('M1: empty snapshot → schema 3 + 4 default widgets + auto-pack', () => {
+  it('M1: empty snapshot → schema 3 with the seven default widgets', () => {
     const state = buildStateFromLocalStorage({}, opts);
     assert.equal(state.schema, SCHEMA_VERSION);
     assert.equal(state.grid.cols, 12);
-    assert.equal(state.widgets.length, 4);
     assert.deepEqual(
-      state.widgets.map((w) => w.id).sort(),
-      ['cal-1', 'cat-1', 'memo-1', 'wk-1'],
+      state.widgets.map(({ id, type, x, y, w, h }) => [id, type, x, y, w, h]),
+      [
+        ['cal-1', 'calendar', 0, 0, 6, 5],
+        ['cat-1', 'category', 6, 0, 3, 5],
+        ['cat-2', 'category', 9, 0, 3, 5],
+        ['todo-1', 'todo', 0, 5, 3, 4],
+        ['gs-1', 'gsheets', 3, 5, 3, 4],
+        ['wk-1', 'drive', 6, 5, 3, 4],
+        ['gem-1', 'gemini', 9, 5, 3, 4],
+      ],
     );
-    for (const w of state.widgets) {
-      assert.equal(typeof w.x, 'number');
-      assert.equal(typeof w.y, 'number');
-      assert.equal(typeof w.w, 'number');
-      assert.equal(typeof w.h, 'number');
-    }
     assert.equal(state._migrated, true);
     assert.equal(state._migratedAt, FIXED_AT);
     assertNoOverlaps(state.widgets);
@@ -142,8 +143,10 @@ describe('buildStateFromLocalStorage', () => {
 describe('autoPackWidgets', () => {
   it('M7: auto-pack produces zero widget overlaps', () => {
     const widgets = seedDefaultWidgets(createEmptyState()).widgets;
-    assert.equal(widgets.length, 4);
-    assertNoOverlaps(widgets);
+    const overlapping = widgets.map((w) => ({ ...w, x: 0, y: 0 }));
+    const packed = autoPackWidgets(overlapping);
+    assert.deepEqual(packed.map((w) => w.id).sort(), widgets.map((w) => w.id).sort());
+    assertNoOverlaps(packed);
   });
 });
 

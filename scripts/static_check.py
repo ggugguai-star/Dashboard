@@ -33,8 +33,15 @@ BLOCK_PYTEST  = True    # tests 폴더가 있으면 pytest 실패 → 차단
 BLOCK_TSC     = True    # tsconfig.json 이 있으면 `tsc --noEmit` 실패 → 차단
 BLOCK_CARGO   = True    # Cargo.toml 이 있으면 `cargo check` 실패 → 차단 (Tauri v2 + Rust)
 BLOCK_TAURI_WIRING = True  # #[tauri::command] ↔ generate_handler! 불일치 / tauri.conf.json 손상 → 차단
-BLOCK_NPM_BUILD    = False  # Tauri frontendDist=../src 직접 서빙 — electron-builder 레거시 build 비차단
+BLOCK_NPM_BUILD    = True  # 프론트 `npm run build` 실패 → 차단 (node_modules 없으면 WARN 으로 자동 강등)
 BLOCK_PLACEHOLDER  = True  # 미완성 코드(TODO/구현예정/todo!() 등) → 차단 (Zero Placeholders)
+BLOCK_MONOLITH     = True  # 거대 단일/인라인 파일 → 차단 (파일 분리 원칙 강제, 파이프라인 속도)
+
+# 파일 분리(거대 단일 파일 금지) 임계값 — AGENTS.md §0.2 와 동기화
+SOFT_LINE_LIMIT    = 1000   # 초과 시 WARN(분할 검토 권고, 비차단)
+HARD_LINE_LIMIT    = 1500   # 초과 시 FAIL(차단) — 응집도와 무관하게 과대 파일
+INLINE_BLOCK_LIMIT = 150    # .html 인라인 <style>/<script> 가 이 줄수 초과면 FAIL(외부 분리 강제)
+_SIZE_EXTS = {".html", ".htm", ".css", ".js", ".jsx", ".ts", ".tsx", ".vue", ".svelte", ".rs", ".py"}
 
 # placeholder(미완성 코드) 탐지 규칙: (정규식, 라벨)
 _PLACEHOLDER_RULES = [
@@ -59,6 +66,18 @@ EXCLUDE_DIRS = {
 }
 EXCLUDE_DIR_PREFIXES = ("MDs_backup_",)
 
+# 검사에서 제외할 '파이프라인 인프라 파일' — 프로젝트 산출물이 아니라 자동화/빌드 도구이며
+# 프로젝트 루트에 동거할 뿐이다. 제외하지 않으면 인프라의 사소한 lint(F841/F401)나 보안 경고
+# (subprocess shell=True 등)가 프로젝트 1차 검증을 막고, cursor-agent 는 '무관한 코드'라 못 고쳐
+# 디버깅→FAIL 무한루프에 빠진다.
+EXCLUDE_FILE_NAMES = {"agent_orchestrator.py", "smoke_run.py", "orchestrator_config.py"}
+EXCLUDE_FILE_GLOBS = ("agent_orchestrator.py", "orchestrator_*.py", "smoke_run.py")
+
+
+def _is_infra_file(name: str) -> bool:
+    return name in EXCLUDE_FILE_NAMES or (name.endswith(".py") and name.startswith("orchestrator_"))
+
+
 ROOT = Path(os.getcwd()).resolve()
 SELF = Path(__file__).resolve()
 
@@ -66,8 +85,27 @@ SELF = Path(__file__).resolve()
 results: "list[tuple[str, str, str]]" = []
 blocking_failures: "list[str]" = []   # 차단 사유 요약(맨 끝 출력용)
 
+_stdio_utf8_configured = False
+
+
+def _configure_stdio_utf8() -> None:
+    """Windows cp949 등 비UTF-8 콘솔에서 이모지 로그 출력 시 UnicodeEncodeError 방지."""
+    global _stdio_utf8_configured
+    if _stdio_utf8_configured:
+        return
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None:
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            pass
+    _stdio_utf8_configured = True
+
 
 def log(msg=""):
+    _configure_stdio_utf8()
     print(msg, flush=True)
 
 
@@ -81,6 +119,8 @@ def _excluded(path: Path) -> bool:
             return True
         if any(p.startswith(pre) for pre in EXCLUDE_DIR_PREFIXES):
             return True
+    if _is_infra_file(path.name):
+        return True
     return False
 
 
@@ -154,7 +194,7 @@ def check_ruff():
     # E9(구문) + F(pyflakes: 미정의/미사용/중복 등 '진짜 버그') 만 차단 대상으로
     rc, out, err = run([
         "ruff", "check", ".", "--select", "E9,F", "--quiet",
-        "--exclude", ",".join(sorted(EXCLUDE_DIRS)),
+        "--exclude", ",".join(sorted(EXCLUDE_DIRS) + list(EXCLUDE_FILE_GLOBS)),
     ])
     detail = (out + "\n" + err).strip()
     if rc == 0:
@@ -170,7 +210,7 @@ def check_bandit():
     # -ll: 중간 이상 심각도, -ii: 중간 이상 신뢰도, -q: 조용히, JSON 으로 파싱
     rc, out, err = run([
         "bandit", "-r", ".", "-ll", "-ii", "-q", "-f", "json",
-        "-x", ",".join("./" + d for d in sorted(EXCLUDE_DIRS)),
+        "-x", ",".join(["./" + d for d in sorted(EXCLUDE_DIRS)] + list(EXCLUDE_FILE_GLOBS)),
     ])
     if rc is None:
         return
@@ -200,7 +240,7 @@ def check_mypy(py_files):
         return
     rc, out, err = run([
         "mypy", ".", "--ignore-missing-imports", "--no-error-summary",
-        "--exclude", "|".join(sorted(EXCLUDE_DIRS)),
+        "--exclude", "|".join(sorted(EXCLUDE_DIRS) + [r"agent_orchestrator\.py", r"orchestrator_.*\.py", r"smoke_run\.py"]),
     ])
     detail = (out + "\n" + err).strip()
     if rc == 0:
@@ -383,6 +423,58 @@ def check_placeholders():
         record("placeholder", "PASS")
 
 
+def check_file_split():
+    """파일 분리 원칙(AGENTS.md §0.2) 자동 강제 — 거대 단일/인라인 monolith 탐지.
+    cursor-agent 가 매 단계 거대 파일을 통째로 컨텍스트에 올려 느려지는 것을 원천 차단한다.
+      - .html 인라인 <style>/<script>(src 없음)가 INLINE_BLOCK_LIMIT 초과 → FAIL(외부 파일로 분리)
+      - 소스 파일이 HARD_LINE_LIMIT 초과 → FAIL / SOFT_LINE_LIMIT 초과 → WARN(분할 검토)
+    """
+    inline_style_re = re.compile(r"<style\b[^>]*>(.*?)</style>", re.S | re.I)
+    # src 속성이 없는 인라인 <script> 만 대상(외부 모듈 <script src> 은 정상)
+    inline_script_re = re.compile(r"<script\b(?![^>]*\bsrc\s*=)[^>]*>(.*?)</script>", re.S | re.I)
+
+    warns: "list[str]" = []
+    fails: "list[str]" = []
+    for f in find_files(_SIZE_EXTS):
+        if ".min." in f.name.lower():   # 미니파이/벤더 파일은 분리 대상 아님
+            continue
+        try:
+            text = f.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        n = text.count("\n") + 1
+        if n <= 5 and len(text) > 50_000:   # 한 줄에 뭉친 미니파이 제외
+            continue
+        rel = f.relative_to(ROOT)
+
+        # (1) HTML 인라인 monolith — 진짜 병목의 핵심
+        if f.suffix.lower() in (".html", ".htm"):
+            for label, rx in (("<style>", inline_style_re), ("<script>", inline_script_re)):
+                for m in rx.finditer(text):
+                    bl = m.group(1).count("\n") + 1
+                    if bl > INLINE_BLOCK_LIMIT:
+                        fails.append(
+                            f"{rel}: 인라인 {label} {bl}줄(>{INLINE_BLOCK_LIMIT}) "
+                            "→ 외부 파일(styles.css / js 모듈 + <link>/<script src>)로 분리"
+                        )
+
+        # (2) 파일 자체 크기
+        if n > HARD_LINE_LIMIT:
+            fails.append(f"{rel}: {n}줄(>{HARD_LINE_LIMIT}) → 기능(책임) 단위로 파일 분리")
+        elif n > SOFT_LINE_LIMIT:
+            warns.append(f"{rel}: {n}줄(>{SOFT_LINE_LIMIT}) — 분할 검토 권고")
+
+    if fails:
+        detail = "파일 분리 원칙 위반(AGENTS.md §0.2) — 거대 단일/인라인 파일:\n" + "\n".join(fails[:20])
+        if warns:
+            detail += "\n(참고/비차단) 분할 검토 권고:\n" + "\n".join(warns[:10])
+        record("file-split", "FAIL", detail, blocking=BLOCK_MONOLITH)
+    elif warns:
+        record("file-split", "WARN", "분할 검토 권고(비차단):\n" + "\n".join(warns[:15]))
+    else:
+        record("file-split", "PASS")
+
+
 def check_frontend_build():
     """package.json 에 build 스크립트가 있으면 프론트엔드 빌드 검증.
     자가 계층화: node_modules 없으면 WARN(마일스톤 빌드로 미룸) — 매 단계가 무겁지 않게."""
@@ -423,10 +515,11 @@ def main():
     py_files = find_files({".py"})
     ts_files = find_files({".ts", ".tsx"})
     rs_files = find_files({".rs"})
+    fe_files = find_files({".html", ".htm", ".css", ".js", ".jsx", ".vue", ".svelte"})
     has_pkg  = (ROOT / "package.json").exists()
     has_cargo = any(p.name == "Cargo.toml" for p in find_files({".toml"}))
 
-    if not py_files and not ts_files and not rs_files and not has_pkg and not has_cargo:
+    if not py_files and not ts_files and not rs_files and not fe_files and not has_pkg and not has_cargo:
         log("➖ 검사할 소스가 없습니다(문서/기획 단계로 판단). PASS 처리합니다.")
         log("\n" + "=" * 60)
         log("STATIC CHECK SUMMARY: PASS (검사 대상 없음)")
@@ -442,6 +535,9 @@ def main():
 
     # 미완성 코드(placeholder) 검사 — Zero Placeholders
     check_placeholders()
+
+    # 파일 분리 원칙 강제 — 거대 단일/인라인 monolith 차단 (AGENTS.md §0.2)
+    check_file_split()
 
     # 파이썬 검사
     if py_files:

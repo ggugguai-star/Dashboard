@@ -1,6 +1,6 @@
-//! OAuth 토큰 — OS 보안 저장소(keyring) + 제한된 로컬 파일 폴백
+//! OAuth 토큰과 데스크톱 앱 설정은 별개 OS 보안 저장소 항목에 보관한다.
 //!
-//! Windows: Credential Manager (1차) · `%APPDATA%/업무 대시보드/.gcal-tokens.sec` (2차, 0600/DACL)
+//! 이전 버전의 파일은 읽기와 이관에만 사용한다.
 
 use std::path::{Path, PathBuf};
 
@@ -51,20 +51,6 @@ fn save_keyring_raw(payload: &str) -> Result<(), String> {
     entry()?.set_password(payload).map_err(|e| e.to_string())
 }
 
-fn ensure_app_dir() -> Result<(), String> {
-    std::fs::create_dir_all(app_token_dir()?).map_err(|e| e.to_string())
-}
-
-fn save_fallback_file(payload: &str) -> Result<(), String> {
-    ensure_app_dir()?;
-    let path = fallback_token_path()?;
-    std::fs::write(&path, payload).map_err(|e| e.to_string())?;
-    // Windows: icacls 가 직후 읽기를 막는 경우가 있어 Unix 만 0600 적용
-    #[cfg(unix)]
-    restrict_path_permissions(&path)?;
-    Ok(())
-}
-
 fn load_fallback_file() -> Result<Option<String>, String> {
     let path = fallback_token_path()?;
     if !path.exists() {
@@ -105,24 +91,15 @@ pub fn token_secure_load() -> Result<Option<String>, String> {
 #[tauri::command]
 pub fn token_secure_save(payload: String) -> Result<String, String> {
     json_has_refresh_token(&payload)?;
-
+    save_keyring_raw(&payload).map_err(|_| "Google 인증 정보를 저장하지 못했습니다")?;
+    if load_keyring_raw()?.as_deref() != Some(payload.as_str()) {
+        return Err("Google 인증 정보 저장을 확인하지 못했습니다".into());
+    }
+    clear_fallback_file()?;
     if let Ok(legacy) = legacy_token_path() {
         let _ = std::fs::remove_file(&legacy);
     }
-
-    let _ = save_keyring_raw(&payload);
-    save_fallback_file(&payload)?;
-
-    match load_tokens_internal()? {
-        Some(p) => Ok(p),
-        None => {
-            let path = fallback_token_path()?;
-            Err(format!(
-                "저장 후 읽기 실패 — 폴백 경로: {}",
-                path.display()
-            ))
-        }
-    }
+    Ok(payload)
 }
 
 /// keyring + 폴백 + 레거시 삭제
@@ -166,9 +143,10 @@ pub fn token_secure_migrate_legacy(path: String) -> Result<String, String> {
 
     let content = read_legacy_file(path)?;
     json_has_refresh_token(&content)?;
-    let _ = save_keyring_raw(&content);
-    save_fallback_file(&content)?;
-    std::fs::remove_file(path).map_err(|e| e.to_string())?;
+    token_secure_save(content)?;
+    if path.exists() {
+        std::fs::remove_file(path).map_err(|e| e.to_string())?;
+    }
     Ok("migrated".into())
 }
 
@@ -256,6 +234,118 @@ fn restrict_path_permissions(path: &Path) -> Result<(), String> {
     #[cfg(not(any(unix, windows)))]
     {
         let _ = path;
+        Ok(())
+    }
+}
+
+#[derive(serde::Deserialize, serde::Serialize, PartialEq)]
+pub struct GoogleClient {
+    client_id: String,
+    client_secret: String,
+}
+
+impl GoogleClient {
+    fn validate(&self) -> Result<(), String> {
+        fn valid(value: &str) -> bool {
+            (1..=256).contains(&value.len())
+                && value.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+        }
+        if self.client_id.strip_suffix(".apps.googleusercontent.com").is_some_and(valid)
+            && valid(&self.client_secret)
+        {
+            Ok(())
+        } else {
+            Err("데스크톱 앱용 Google OAuth 정보를 확인하세요".into())
+        }
+    }
+}
+
+fn google_client_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new(KEYRING_SERVICE, "google-desktop-oauth")
+        .map_err(|_| "Windows 자격 증명 관리자에 연결할 수 없습니다".into())
+}
+
+#[tauri::command]
+pub fn google_client_load() -> Result<Option<GoogleClient>, String> {
+    match google_client_entry()?.get_password() {
+        Ok(value) => {
+            let client: GoogleClient = serde_json::from_str(&value)
+                .map_err(|_| "Google 설정을 읽지 못했습니다")?;
+            client.validate()?;
+            Ok(Some(client))
+        }
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err("Google 설정을 읽지 못했습니다".into()),
+    }
+}
+
+#[tauri::command]
+pub fn google_client_save(client: GoogleClient) -> Result<(), String> {
+    client.validate()?;
+    let payload = serde_json::to_string(&client).map_err(|_| "Google 설정 형식 오류")?;
+    google_client_entry()?.set_password(&payload).map_err(|_| "Google 설정 저장 실패")?;
+    if google_client_load()?.as_ref() != Some(&client) {
+        return Err("Google 설정 저장을 확인하지 못했습니다".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn google_client_clear() -> Result<(), String> {
+    match google_client_entry()?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(_) => Err("Google 설정을 삭제하지 못했습니다".into()),
+    }
+}
+
+// Kept separate from Google OAuth. Never write a Gemini key to a dashboard snapshot.
+const GEMINI_ACCOUNT: &str = "gemini-ai-studio";
+
+fn gemini_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new(KEYRING_SERVICE, GEMINI_ACCOUNT)
+        .map_err(|_| "Windows 자격 증명 관리자에 연결할 수 없습니다".into())
+}
+
+#[tauri::command]
+pub fn gemini_key_load() -> Result<Option<String>, String> {
+    match gemini_entry()?.get_password() {
+        Ok(value) => Ok(Some(value)),
+        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(_) => Err("Gemini 키를 읽지 못했습니다".into()),
+    }
+}
+
+#[tauri::command]
+pub fn gemini_key_save(key: String) -> Result<(), String> {
+    if key.trim().is_empty() || key.len() > 256 {
+        return Err("Gemini 키를 확인하세요".into());
+    }
+    gemini_entry()?.set_password(key.trim()).map_err(|_| "Gemini 키를 저장하지 못했습니다".to_string())?;
+    if gemini_key_load()?.as_deref() != Some(key.trim()) {
+        return Err("Gemini 키 저장을 확인하지 못했습니다".into());
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn gemini_key_clear() -> Result<(), String> {
+    match gemini_entry()?.delete_credential() {
+        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Err(_) => Err("Gemini 키를 삭제하지 못했습니다".into()),
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    #[test]
+    fn windows_credentials_survive_reopening() -> Result<(), keyring::Error> {
+        let name = format!("dashboard-qa-{}-{:?}", std::process::id(), std::time::SystemTime::now());
+        let entry = keyring::Entry::new(&name, "test")?;
+        entry.set_password("테스트 전용")?;
+        let value = keyring::Entry::new(&name, "test")?.get_password();
+        entry.delete_credential()?;
+        assert_eq!(value?, "테스트 전용");
+        assert!(matches!(entry.get_password(), Err(keyring::Error::NoEntry)));
         Ok(())
     }
 }

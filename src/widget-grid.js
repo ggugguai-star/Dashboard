@@ -84,18 +84,18 @@ export function applyLayoutToWidgets(widgets, layout) {
 }
 
 /** 셀 치수 → 픽셀 (applyShellGeometry 와 동일) */
-export function cellsToPixelSize(w, h, cellSize, gap = DEFAULT_GAP) {
+export function cellsToPixelSize(w, h, cellSize, gap = DEFAULT_GAP, rowSize = cellSize) {
   const pw = w * cellSize + (w - 1) * gap;
-  const ph = h * cellSize + (h - 1) * gap;
+  const ph = h * rowSize + (h - 1) * gap;
   return { pw, ph };
 }
 
 /** 픽셀 크기 → 셀 수 역산 (스냅) */
-export function pixelSizeToCells(pw, ph, cellSize, gap = DEFAULT_GAP) {
+export function pixelSizeToCells(pw, ph, cellSize, gap = DEFAULT_GAP, rowSize = cellSize) {
   const stride = cellSize + gap;
   if (stride <= 0) return { w: 1, h: 1 };
   const w = Math.max(1, Math.round((Math.max(0, pw) + gap) / stride));
-  const h = Math.max(1, Math.round((Math.max(0, ph) + gap) / stride));
+  const h = Math.max(1, Math.round((Math.max(0, ph) + gap) / (rowSize + gap)));
   return { w, h };
 }
 
@@ -215,39 +215,39 @@ export function computeGridHeight(widgets, cellSize, gap = DEFAULT_GAP) {
   return Math.max(max, cellSize);
 }
 
-function applyShellGeometry(shell, widget, cellSize, gap) {
+function applyShellGeometry(shell, widget, cellSize, gap, rowSize = cellSize) {
   const x = widget.x ?? 0;
   const y = widget.y ?? 0;
   const w = widget.w ?? 2;
   const h = widget.h ?? 2;
   const px = x * (cellSize + gap);
-  const py = y * (cellSize + gap);
+  const py = y * (rowSize + gap);
   const pw = w * cellSize + (w - 1) * gap;
-  const ph = h * cellSize + (h - 1) * gap;
+  const ph = h * rowSize + (h - 1) * gap;
   shell.style.transform = `translate(${px}px, ${py}px)`;
   shell.style.width = `${pw}px`;
   shell.style.height = `${ph}px`;
 }
 
-function applyShellGeometryWithOffset(shell, widget, cellSize, gap, offsetX, offsetY) {
+function applyShellGeometryWithOffset(shell, widget, cellSize, gap, offsetX, offsetY, rowSize = cellSize) {
   const x = widget.x ?? 0;
   const y = widget.y ?? 0;
   const w = widget.w ?? 2;
   const h = widget.h ?? 2;
   const px = x * (cellSize + gap) + offsetX;
-  const py = y * (cellSize + gap) + offsetY;
+  const py = y * (rowSize + gap) + offsetY;
   const pw = w * cellSize + (w - 1) * gap;
-  const ph = h * cellSize + (h - 1) * gap;
+  const ph = h * rowSize + (h - 1) * gap;
   shell.style.transform = `translate(${px}px, ${py}px)`;
   shell.style.width = `${pw}px`;
   shell.style.height = `${ph}px`;
 }
 
-function applyShellPixelSize(shell, widget, cellSize, gap, pw, ph) {
+function applyShellPixelSize(shell, widget, cellSize, gap, pw, ph, rowSize = cellSize) {
   const x = widget.x ?? 0;
   const y = widget.y ?? 0;
   const px = x * (cellSize + gap);
-  const py = y * (cellSize + gap);
+  const py = y * (rowSize + gap);
   shell.style.transform = `translate(${px}px, ${py}px)`;
   shell.style.width = `${pw}px`;
   shell.style.height = `${ph}px`;
@@ -317,9 +317,9 @@ function applyWidgetsGeometry(canvas, widgets, metrics, options = {}) {
   const widgetById = new Map(widgets.map((w) => [w.id, w]));
   canvas.querySelectorAll('.widget-cell').forEach((shell) => {
     const w = widgetById.get(shell.dataset.widgetId);
-    if (w) applyShellGeometry(shell, w, metrics.cellSize, metrics.gap);
+    if (w) applyShellGeometry(shell, w, metrics.cellSize, metrics.gap, metrics.rowSize);
   });
-  canvas.style.height = `${computeGridHeight(widgets, metrics.cellSize, metrics.gap)}px`;
+  canvas.style.height = `${computeGridHeight(widgets, metrics.rowSize, metrics.gap)}px`;
 }
 
 function updateAllShellGeometry(container, state, metrics, options = {}) {
@@ -387,7 +387,7 @@ function hideResizeGhost(canvas) {
 
 function showResizeGhost(canvas, widget, metrics) {
   const ghost = getOrCreateResizeGhost(canvas);
-  applyShellGeometry(ghost, widget, metrics.cellSize, metrics.gap);
+  applyShellGeometry(ghost, widget, metrics.cellSize, metrics.gap, metrics.rowSize);
   ghost.style.display = 'block';
 }
 
@@ -409,7 +409,7 @@ function hideDragGhost(canvas) {
 
 function showDragGhost(canvas, widget, metrics) {
   const ghost = getOrCreateDragGhost(canvas);
-  applyShellGeometry(ghost, widget, metrics.cellSize, metrics.gap);
+  applyShellGeometry(ghost, widget, metrics.cellSize, metrics.gap, metrics.rowSize);
   ghost.style.display = 'block';
 }
 
@@ -446,7 +446,7 @@ function commitDrag(state, container, session) {
   const stride = metrics.cellSize + metrics.gap;
   const startPx = (widget.x ?? 0) * stride;
   const startPy = (widget.y ?? 0) * stride;
-  const cell = pixelToCell(startPx + deltaX, startPy + deltaY, metrics.cellSize, metrics.gap);
+  const cell = pixelToCell(startPx + deltaX, startPy + deltaY * stride / (metrics.rowSize + metrics.gap), metrics.cellSize, metrics.gap);
 
   const layout = widgetsToLayout(state.widgets);
   const item = layout.find((el) => el.i === widgetId);
@@ -475,7 +475,7 @@ function previewDrag(state, container, session) {
   const stride = metrics.cellSize + metrics.gap;
   const startPx = (widget.x ?? 0) * stride;
   const startPy = (widget.y ?? 0) * stride;
-  const cell = pixelToCell(startPx + deltaX, startPy + deltaY, metrics.cellSize, metrics.gap);
+  const cell = pixelToCell(startPx + deltaX, startPy + deltaY * stride / (metrics.rowSize + metrics.gap), metrics.cellSize, metrics.gap);
 
   const layout = widgetsToLayout(state.widgets);
   const item = layout.find((el) => el.i === widgetId);
@@ -493,12 +493,12 @@ function previewDrag(state, container, session) {
     const previewW = previewById.get(id);
     if (!previewW) return;
     if (id === widgetId) {
-      applyShellGeometryWithOffset(shell, widget, metrics.cellSize, metrics.gap, deltaX, deltaY);
+      applyShellGeometryWithOffset(shell, widget, metrics.cellSize, metrics.gap, deltaX, deltaY, metrics.rowSize);
     } else {
-      applyShellGeometry(shell, previewW, metrics.cellSize, metrics.gap);
+      applyShellGeometry(shell, previewW, metrics.cellSize, metrics.gap, metrics.rowSize);
     }
   });
-  canvas.style.height = `${computeGridHeight(previewWidgets, metrics.cellSize, metrics.gap)}px`;
+  canvas.style.height = `${computeGridHeight(previewWidgets, metrics.rowSize, metrics.gap)}px`;
 
   const target = previewWidgets.find((w) => w.id === widgetId);
   if (target) showDragGhost(canvas, target, metrics);
@@ -510,12 +510,14 @@ function computeResizeCells(widget, deltaX, deltaY, metrics) {
     widget.h ?? 2,
     metrics.cellSize,
     metrics.gap,
+    metrics.rowSize,
   );
   return pixelSizeToCells(
     startPw + deltaX,
     startPh + deltaY,
     metrics.cellSize,
     metrics.gap,
+    metrics.rowSize,
   );
 }
 
@@ -562,9 +564,10 @@ function previewResize(state, container, session) {
     widget.h ?? 2,
     metrics.cellSize,
     metrics.gap,
+    metrics.rowSize,
   );
   const smoothPw = Math.max(metrics.cellSize, startPw + deltaX);
-  const smoothPh = Math.max(metrics.cellSize, startPh + deltaY);
+  const smoothPh = Math.max(metrics.rowSize, startPh + deltaY);
 
   const previewById = new Map(previewWidgets.map((w) => [w.id, w]));
   canvas.querySelectorAll('.widget-cell').forEach((shell) => {
@@ -572,12 +575,12 @@ function previewResize(state, container, session) {
     const previewW = previewById.get(id);
     if (!previewW) return;
     if (id === widgetId) {
-      applyShellPixelSize(shell, widget, metrics.cellSize, metrics.gap, smoothPw, smoothPh);
+      applyShellPixelSize(shell, widget, metrics.cellSize, metrics.gap, smoothPw, smoothPh, metrics.rowSize);
     } else {
-      applyShellGeometry(shell, previewW, metrics.cellSize, metrics.gap);
+      applyShellGeometry(shell, previewW, metrics.cellSize, metrics.gap, metrics.rowSize);
     }
   });
-  canvas.style.height = `${computeGridHeight(previewWidgets, metrics.cellSize, metrics.gap)}px`;
+  canvas.style.height = `${computeGridHeight(previewWidgets, metrics.rowSize, metrics.gap)}px`;
 
   const resized = previewWidgets.find((w) => w.id === widgetId);
   if (resized) showResizeGhost(canvas, resized, metrics);
@@ -871,7 +874,11 @@ export function renderGrid(container, state, options = {}) {
   container.classList.add('widget-grid');
   const width = container.clientWidth || container.offsetWidth || 800;
   const cellSize = options.cellSize ?? computeCellSize(width, cols, gap);
-  const metrics = { cellSize, gap, cols };
+  // Fit the original nine rows to a desktop window without changing saved grid coordinates.
+  const rowSize = container.clientHeight && !options.cellSize
+    ? Math.max(62, Math.min(cellSize, Math.floor((container.clientHeight - 8 * gap) / 9)))
+    : cellSize;
+  const metrics = { cellSize, rowSize, gap, cols };
 
   let canvas = getCanvas(container);
   if (!canvas && layoutOnly) return metrics;
@@ -883,7 +890,7 @@ export function renderGrid(container, state, options = {}) {
     container.appendChild(canvas);
   }
 
-  canvas.style.height = `${computeGridHeight(widgets, cellSize, gap)}px`;
+  canvas.style.height = `${computeGridHeight(widgets, rowSize, gap)}px`;
   if (_editMode) {
     canvas.style.setProperty('--edit-grid-step', `${cellSize + gap}px`);
   }
@@ -907,7 +914,7 @@ export function renderGrid(container, state, options = {}) {
     shell.className = 'widget-cell';
     shell.dataset.widgetId = widget.id;
     shell.dataset.widgetType = widget.type;
-    applyShellGeometry(shell, widget, cellSize, gap);
+    applyShellGeometry(shell, widget, cellSize, gap, rowSize);
 
     const node = resolveAnchorNode(widget, anchors, typeIndex, categoryCount);
     if (node) shell.appendChild(node);
@@ -1050,7 +1057,7 @@ export function mountWidgetGrid(rootEl, state, anchors = null, hooks = {}) {
     cancelAnimationFrame(raf);
     raf = requestAnimationFrame(() => {
       if (!_mounted) return;
-      renderGrid(rootEl, _mounted.state, {
+      _mounted.metrics = renderGrid(rootEl, _mounted.state, {
         anchors: _mounted.anchors ?? resolvedAnchors,
         layoutOnly: true,
       });

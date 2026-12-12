@@ -1,6 +1,6 @@
 [package]
 name        = "work-dashboard"
-version     = "3.6.1"
+version     = "3.8.0"
 edition     = "2021"
 description = "업무 대시보드 — Tauri v2 앱"
 authors     = ["dashboard"]
@@ -28,6 +28,7 @@ tauri-plugin-autostart        = "2"
 tauri-plugin-updater          = "2"
 tauri-plugin-global-shortcut  = "2"
 tauri-plugin-process          = "2"
+tauri-plugin-single-instance = "=2.4.5"
 tauri-plugin-window-state     = "2"
 tauri-plugin-http             = "2"
 
@@ -39,5 +40,5 @@ serde        = { version = "1", features = ["derive"] }
 serde_json   = "1"
 
 # OAuth 토큰 — OS Credential Manager / Keychain
-keyring      = "3"
+keyring      = { version = "3", features = ["windows-native"] }
 dirs         = "6"

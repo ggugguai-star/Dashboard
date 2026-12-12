@@ -2,22 +2,15 @@
  * gemini.js — Gemini API (순수 fetch·SSE·첨부 전처리)
  */
 
-export const GEMINI_MODELS = [
-  { id: 'gemini-2.5-flash-lite', label: 'Flash-Lite (기본·1,000 RPD)' },
-  { id: 'gemini-2.5-flash', label: 'Flash (250 RPD)' },
-  { id: 'gemini-2.5-pro', label: 'Pro (100 RPD·유료화 예정)' },
-];
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+export const GEMINI_MODELS = [{ id: DEFAULT_GEMINI_MODEL, label:'Gemini 3.5 Flash-Lite · 무료 등급 지원' }];
+export const LARGE_FILE_BYTES = 10 * 1024 * 1024;
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
-export const LARGE_FILE_BYTES = 20 * 1024 * 1024;
-
-/** @param {string} model @param {boolean} [stream] @param {string} apiKey */
-export function buildGenerateUrl(model, stream, apiKey) {
-  const m = model || DEFAULT_GEMINI_MODEL;
-  const action = stream ? 'streamGenerateContent' : 'generateContent';
-  const params = new URLSearchParams({ key: apiKey });
-  if (stream) params.set('alt', 'sse');
-  return `https://generativelanguage.googleapis.com/v1beta/models/${m}:${action}?${params}`;
+// Accept legacy saved model IDs, but only send to the free-tier supported model.
+export function buildGenerateUrl(model, stream) {
+  const m = GEMINI_MODELS.find(item => item.id === model)?.id || DEFAULT_GEMINI_MODEL;
+  const action = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
+  return 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':' + action;
 }
 
 /** @param {number} status @param {string} [bodyText] */
@@ -34,14 +27,14 @@ export function normalizeGeminiError(status, bodyText = '') {
   }
   if (status === 429) {
     return {
-      error: '일일/분당 한도를 초과했습니다. Flash-Lite 모델을 사용하거나 잠시 후 다시 시도하세요',
+      error: '사용 한도에 도달했어요. AI Studio 한도를 확인하고 나중에 다시 시도하세요.',
       code: status,
     };
   }
   if (status >= 500) {
     return { error: `Gemini 서버 오류 (${status})`, code: status };
   }
-  return { error: detail || `요청 실패 (${status})`, code: status };
+  return { error: status === 400 && /api.key/i.test(detail) ? 'API 키를 확인하세요' : `요청 실패 (${status}) · 입력이나 첨부 파일을 확인하세요`, code: status };
 }
 
 /**
@@ -92,7 +85,7 @@ export function extractTextFromSseChunk(chunk) {
       const json = JSON.parse(payload);
       const parts = json?.candidates?.[0]?.content?.parts || [];
       for (const p of parts) {
-        if (p.text) out += p.text;
+        if (p.text && !p.thought) out += p.text;
       }
     } catch {
       // ignore partial JSON
@@ -108,15 +101,17 @@ export async function streamGenerateContent({
   apiKey, model, messages, attachmentParts = [], onChunk, signal,
 }) {
   if (!apiKey) return { error: 'API 키가 설정되지 않았습니다' };
-  const contents = buildContentsFromMessages(messages, attachmentParts);
+  const recent = messages.slice(-11);
+  if (recent[0]?.role === 'model') recent.shift();
+  const contents = buildContentsFromMessages(recent, attachmentParts);
   if (!contents.length) return { error: '메시지가 비어 있습니다' };
-  const url = buildGenerateUrl(model || DEFAULT_GEMINI_MODEL, true, apiKey);
+  const url = buildGenerateUrl(model || DEFAULT_GEMINI_MODEL, true);
   let res;
   try {
     res = await fetch(url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents }),
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key':apiKey },
+      body: JSON.stringify({ contents, generationConfig:{maxOutputTokens:4096} }),
       signal,
     });
   } catch (e) {
@@ -158,40 +153,14 @@ export async function streamGenerateContent({
     }
   }
   if (buffer.trim()) flushSseText(buffer);
-  return { text: full };
-}
-
-/**
- * @param {{ apiKey:string, model?:string, firstUserText:string }} opts
- */
-export async function generateTitle({ apiKey, model, firstUserText }) {
-  if (!apiKey || !firstUserText) return { title: '새 대화' };
-  const url = buildGenerateUrl(model || DEFAULT_GEMINI_MODEL, false, apiKey);
-  const prompt = `다음 대화의 짧은 한국어 제목(15자 이내, 따옴표 없음)만 출력:\n${firstUserText.slice(0, 200)}`;
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { maxOutputTokens: 30, temperature: 0.2 },
-      }),
-    });
-    if (!res.ok) return { title: '새 대화' };
-    const data = await res.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-    const title = raw.replace(/["'\n]/g, '').trim().slice(0, 30) || '새 대화';
-    return { title };
-  } catch {
-    return { title: '새 대화' };
-  }
+  return full.trim() ? { text: full } : { error: '응답이 비어 있어요. 내용을 확인해 주세요.' };
 }
 
 /** @param {ArrayBuffer} arrayBuffer */
 export async function extractDocxText(arrayBuffer) {
   try {
-    const mod = await import('../node_modules/mammoth/mammoth.browser.min.js');
-    const mammoth = mod.default || mod;
+    await import('./vendor/mammoth.browser.min.js');
+    const mammoth = globalThis.mammoth;
     const result = await mammoth.extractRawText({ arrayBuffer });
     return { text: result?.value || '' };
   } catch (e) {
@@ -202,7 +171,7 @@ export async function extractDocxText(arrayBuffer) {
 /** @param {ArrayBuffer} arrayBuffer */
 export async function extractXlsxText(arrayBuffer) {
   try {
-    const XLSX = await import('../node_modules/xlsx/xlsx.mjs');
+    const XLSX = await import('./vendor/xlsx.mjs');
     const wb = XLSX.read(arrayBuffer, { type: 'array' });
     const name = wb.SheetNames?.[0];
     if (!name) return { text: '' };
@@ -210,38 +179,6 @@ export async function extractXlsxText(arrayBuffer) {
     return { text: XLSX.utils.sheet_to_csv(sheet) };
   } catch (e) {
     return { error: e?.message || 'XLSX 추출 실패' };
-  }
-}
-
-/**
- * @param {{ apiKey:string, bytes:Uint8Array|ArrayBuffer, mime:string, displayName:string }} opts
- */
-export async function uploadLargeFile({ apiKey, bytes, mime, displayName }) {
-  if (!apiKey) return { error: 'API 키가 설정되지 않았습니다' };
-  const url = `https://generativelanguage.googleapis.com/upload/v1beta/files?key=${encodeURIComponent(apiKey)}`;
-  const body = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': mime,
-        'X-Goog-Upload-Protocol': 'raw',
-        'X-Goog-Upload-Command': 'upload, finalize',
-        'X-Goog-Upload-Header-Content-Length': String(body.byteLength),
-        'X-Goog-Upload-Header-Content-Type': mime,
-      },
-      body,
-    });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      return normalizeGeminiError(res.status, text);
-    }
-    const data = await res.json();
-    const file = data?.file;
-    if (!file?.uri) return { error: '파일 업로드 응답이 올바르지 않습니다' };
-    return { uri: file.uri, mimeType: file.mimeType || mime, name: displayName };
-  } catch (e) {
-    return { error: e?.message || '파일 업로드 실패' };
   }
 }
 

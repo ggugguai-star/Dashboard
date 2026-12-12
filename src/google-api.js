@@ -18,14 +18,13 @@
  */
 
 import { loadTokens, saveTokens, clearTokens } from './token-store.js';
+import { loadGoogleClient } from './js/google-client.js';
 
 // ══════════════════════════════════════════════════════════════════════
 //  OAuth 설정
 // ══════════════════════════════════════════════════════════════════════
 
 const OAUTH = {
-  clientId:    '578633255930-cmbmh0ns1a4q7meukntfr6n3o1nmceep.apps.googleusercontent.com',
-  clientSecret:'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',
   redirectUri: 'http://127.0.0.1:59123',
   scope: [
     'openid',
@@ -46,9 +45,11 @@ const OAUTH = {
  * Google OAuth2 인증 URL을 반환한다.
  * JS: `plugin-shell open(url)` 로 브라우저 열기 전에 호출한다.
  */
-export function getAuthUrl() {
+export function getAuthUrl(client, state) {
+  if (!client?.client_id || !state) throw Error('Google 로그인 설정이 필요합니다.');
   const params = new URLSearchParams({
-    client_id:     OAUTH.clientId,
+    client_id:     client.client_id,
+    state,
     redirect_uri:  OAUTH.redirectUri,
     response_type: 'code',
     scope:         OAUTH.scope,
@@ -64,23 +65,24 @@ export function getAuthUrl() {
  * @param {string} code — OAuth 인증 코드 (oauth.rs 서버가 emit 한 값)
  * @returns {Promise<{success:true}|{error:string}>}
  */
-export async function exchangeCodeForTokens(code) {
+export async function exchangeCodeForTokens(code, client) {
+  if (!code || !client?.client_id || !client?.client_secret) return {error: 'Google 인증 설정을 확인해 주세요.'};
   try {
     const res = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
         code,
-        client_id:     OAUTH.clientId,
-        client_secret: OAUTH.clientSecret,
+        client_id:     client.client_id,
+        client_secret: client.client_secret,
         redirect_uri:  OAUTH.redirectUri,
         grant_type:    'authorization_code',
       }),
     });
     const data = await res.json();
 
-    if (data.error) {
-      return { error: data.error_description || data.error };
+    if (!res.ok || data.error || !data.access_token) {
+      return { error: 'Google 인증에 실패했어요. 데스크톱 앱 설정과 계정을 확인해 주세요.' };
     }
     if (!data.refresh_token) {
       return {
@@ -92,8 +94,6 @@ export async function exchangeCodeForTokens(code) {
       access_token:  data.access_token,
       refresh_token: data.refresh_token,
       expiry_date:   Date.now() + (data.expires_in ?? 3600) * 1000,
-      client_id:     OAUTH.clientId,
-      client_secret: OAUTH.clientSecret,
     });
 
     if (!saved?.refresh_token) {
@@ -101,12 +101,8 @@ export async function exchangeCodeForTokens(code) {
     }
 
     return { success: true };
-  } catch (err) {
-    const msg = err?.message || String(err);
-    if (/저장 후 읽기 실패|token_secure/i.test(msg)) {
-      return { error: `토큰 저장 실패: ${msg}` };
-    }
-    return { error: `토큰 교환 실패: ${msg}` };
+  } catch {
+    return { error: 'Google 인증 정보를 받거나 저장하지 못했어요. 네트워크와 Windows 자격 증명 관리자를 확인해 주세요.' };
   }
 }
 
@@ -115,18 +111,20 @@ export async function exchangeCodeForTokens(code) {
  * 내부 헬퍼 — 외부에서는 getValidAccessToken() 을 사용한다.
  */
 async function _refreshAccessToken(tokens) {
+  const client = tokens.client_id && tokens.client_secret ? tokens : await loadGoogleClient();
+  if (!client) throw Error('Google 로그인 설정이 필요합니다.');
   const res = await fetch('https://oauth2.googleapis.com/token', {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({
-      client_id:     tokens.client_id     ?? OAUTH.clientId,
-      client_secret: tokens.client_secret ?? OAUTH.clientSecret,
+      client_id:     client.client_id,
+      client_secret: client.client_secret,
       refresh_token: tokens.refresh_token,
       grant_type:    'refresh_token',
     }),
   });
   const data = await res.json();
-  if (data.error) throw new Error(data.error_description || data.error);
+  if (!res.ok || data.error || !data.access_token) throw new Error(data.error || 'Google 인증 갱신 실패');
   return data;
 }
 
@@ -150,7 +148,6 @@ export async function getValidAccessToken() {
       if (refreshed.refresh_token) tokens.refresh_token = refreshed.refresh_token;
       await saveTokens(tokens);
     } catch (err) {
-      console.error('[GoogleAPI] 토큰 갱신 실패:', err);
       const msg = String(err?.message ?? err);
       if (/invalid_grant|invalid_client|unauthorized|revoked|expired/i.test(msg)) {
         await clearTokens();
@@ -296,7 +293,7 @@ export async function createCalendarEvent(eventData, options = {}) {
 }
 
 /**
- * 캘린더 이벤트를 수정한다 (PUT 전체 교체).
+ * 변경된 필드만 보내 참석자·첨부 등 편집창에 없는 정보는 유지한다.
  *
  * @param {string} eventId
  * @param {object} eventData
@@ -308,7 +305,7 @@ export async function updateCalendarEvent(eventId, eventData, options = {}) {
   const json = await _apiFetch(
     `https://www.googleapis.com/calendar/v3/calendars/${calPath}/events/${encodeURIComponent(eventId)}`,
     {
-      method:  'PUT',
+      method:  'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify(eventData),
     }

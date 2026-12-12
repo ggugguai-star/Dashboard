@@ -15,10 +15,24 @@ mod token_secure;
 
 use tauri::Manager;
 
+fn show_dashboard<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
+
 // ── 창 표시/숨김 토글 ────────────────────────────────────────────
 // 트레이 클릭 + Ctrl+Alt+D 공용 헬퍼
 fn toggle_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     if let Some(window) = app.get_webview_window("main") {
+        if window.is_minimized().unwrap_or(false) {
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+            return;
+        }
         match window.is_visible() {
             Ok(true) => {
                 let _ = window.hide();
@@ -35,11 +49,11 @@ fn toggle_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
 // ── Tauri 커맨드 ──────────────────────────────────────────────────
 
 /// OAuth 콜백 로컬 서버를 백그라운드에서 시작한다.
-/// JS: `await invoke('start_oauth')`
+/// JS: `await invoke('start_oauth', {state})`
 ///   → 논블로킹 반환 후 auth-code / auth-code-error 이벤트로 결과 전달
 #[tauri::command]
-fn start_oauth(app: tauri::AppHandle) {
-    oauth::start(app);
+fn start_oauth(app: tauri::AppHandle, state: String) -> Result<(), String> {
+    oauth::start(app, state)
 }
 
 // ── 시스템 트레이 설정 ────────────────────────────────────────────
@@ -69,12 +83,7 @@ fn setup_tray<R: tauri::Runtime>(app: &mut tauri::App<R>) -> tauri::Result<()> {
         .show_menu_on_left_click(false) // 우클릭 → 메뉴, 좌클릭 → toggle
         .tooltip("업무 대시보드")
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "show" => {
-                if let Some(w) = app.get_webview_window("main") {
-                    let _ = w.show();
-                    let _ = w.set_focus();
-                }
-            }
+            "show" => show_dashboard(app),
             "alwaysontop" => {
                 if let Some(w) = app.get_webview_window("main") {
                     let current = w.is_always_on_top().unwrap_or(false);
@@ -122,9 +131,17 @@ fn setup_shortcut<R: tauri::Runtime>(app: &mut tauri::App<R>) -> tauri::Result<(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // 로그인 시 자동 실행과 바로가기가 겹쳐도 한 창에서만 저장한다.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| show_dashboard(app)))
         // ── 커스텀 커맨드 ────────────────────────────────────────
         .invoke_handler(tauri::generate_handler![
             start_oauth,
+            token_secure::google_client_load,
+            token_secure::google_client_save,
+            token_secure::google_client_clear,
+            token_secure::gemini_key_load,
+            token_secure::gemini_key_save,
+            token_secure::gemini_key_clear,
             token_secure::token_secure_load,
             token_secure::token_secure_save,
             token_secure::token_secure_clear,
@@ -176,7 +193,13 @@ pub fn run() {
         // ── 앱 종료 ──────────────────────────────────────────────
         .plugin(tauri_plugin_process::init())
         // ── 창 위치/크기 자동 저장·복원 ──────────────────────────
-        .plugin(tauri_plugin_window_state::Builder::new().build())
+        .plugin(tauri_plugin_window_state::Builder::new()
+            .with_state_flags(
+                tauri_plugin_window_state::StateFlags::POSITION
+                    | tauri_plugin_window_state::StateFlags::SIZE
+                    | tauri_plugin_window_state::StateFlags::MAXIMIZED,
+            )
+            .build())
         // ── HTTP 클라이언트 (Google API CORS 우회) ────────────────
         .plugin(tauri_plugin_http::init())
         // ── 앱 실행 ──────────────────────────────────────────────
