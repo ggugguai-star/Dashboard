@@ -222,6 +222,14 @@ async function closeUpdateResource(rid) {
 }
 
 function hasUnsavedDraft() {
+  const settings = document.getElementById('settingsOverlay');
+  if (settings?.hasAttribute('aria-busy')) return true;
+  if (settings?.classList.contains('sp-open')) {
+    const folder = document.getElementById('spWeeklyId');
+    const saved = sessionState._widgetGridState?.settings?.windowTransparency ?? 0;
+    if (folder.value !== folder.defaultValue || sessionState.spScale !== sessionState.savedScale ||
+        document.getElementById('spTransparencySlider').valueAsNumber !== saved) return true;
+  }
   return !!document.querySelector(
     'dialog[open], .evd-open, .cep-open, .amp-open, #widgetSourceDialog.open, .widget-grid-editing, '
     + '[contenteditable="true"], .gem-attach-chip, [id^="gemInput_"]:disabled',

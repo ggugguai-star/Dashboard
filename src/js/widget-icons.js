@@ -357,9 +357,26 @@ export function initWidgetTypePickerIcons() {
   });
 }
 
+export function assistantButton(widgetId,tool) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='as-shortcut tactile';
+  button.title='AI 업무비서 열기';
+  button.setAttribute('aria-label',button.title);
+  button.append(desktopIcon('sparkles'));
+  button.onpointerdown=e=>e.stopPropagation();
+  button.onclick=e=>{e.stopPropagation();dashboardActions.openAssistant?.(tool,widgetId);};
+  return button;
+}
+
 export function _appendChGear(chEl, widgetId) {
   if (!chEl || !widgetId) return;
   chEl.querySelector('.ch-gear')?.remove();
+  chEl.querySelector('.as-shortcut')?.remove();
+  const widget=sessionState._widgetGridState?.widgets?.find(w=>w.id===widgetId);
+  const tool=widget?.config?.briefing ? 'brief' : ({calendar:'brief',todo:'priority',sticky:'notes',drive:'files',
+    gsheets:'sheet',gdocs:'official',gslides:'capture',gemini:'notice',pomodoro:'focus',weather:'brief',dday:'brief',clock:'focus'})[widget?.type];
+  if(tool)chEl.append(assistantButton(widgetId,tool));
   const gear = document.createElement('button');
   gear.type = 'button';
   gear.className = 'ch-gear';

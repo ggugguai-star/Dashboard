@@ -38,6 +38,7 @@ export async function checkPublishedRelease(local) {
   const version=product.version;
   const tag='v'+version;
   const prefix=releaseRoot+'/download/'+tag+'/';
+  assert.ok(readFileSync('README.md','utf8').includes(']('+prefix+asset+')'),'README installer link is stale');
   async function get(file) {
     if(local) return readFileSync(resolve(destination,file));
     const response=await fetch(prefix+file,{signal:AbortSignal.timeout(90000)});

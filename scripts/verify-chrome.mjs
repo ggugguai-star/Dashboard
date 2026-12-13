@@ -1,4 +1,5 @@
 import {verifyTodoFit} from './verify-todo-fit.mjs';
+import {verifyGeminiModels} from './verify-gemini-models.mjs';
 import {verifyPanels} from './verify-panels.mjs';
 import {verifyCardFit} from './verify-card-fit.mjs';
 import {verifyDiaryEvents} from './verify-diary-events.mjs';
@@ -7,7 +8,7 @@ import {verifyUpdater} from './verify-updater.mjs';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {resolve,relative} from 'node:path';
-import {existsSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {mkdir} from 'node:fs/promises';
 import JSZip from 'jszip';
 import XLSX from 'xlsx';
@@ -15,7 +16,7 @@ import XLSX from 'xlsx';
 const output='Context/qa-chrome';
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
-const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:process.argv.includes('--todo')?1.25:1,reducedMotion:'reduce'});
+const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFactor:process.argv.includes('--todo')?1.25:1,reducedMotion:'reduce',timezoneId:'Asia/Seoul'});
 page.setDefaultTimeout(6000);
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
@@ -43,6 +44,7 @@ try {
       if(cmd==='plugin:path|resolve_directory')return 'C:/test';
       if(cmd==='gemini_key_save')qa.saved=true;
       if(cmd==='gemini_key_clear')qa.saved=false;
+      if(cmd==='plugin:shell|open')qa.lastOpenedPath=args.path;
       return null;
     };
     window.__TAURI__={core:{invoke},app:{getVersion:async()=>'3.8.1'},event:{listen:noop},window:{getCurrentWindow:()=>({onResized:noop,onMoved:noop,isMaximized:async()=>true,listen:noop,onDragDropEvent:noop})}};
@@ -54,7 +56,7 @@ try {
       if (qa.mode==='quota')return new Response('{}',{status:429});
       if (qa.mode==='wait')return new Promise((_,reject)=>opts.signal.addEventListener('abort',()=>reject(new DOMException('Cancelled','AbortError'))));
       if(String(url).includes('streamGenerateContent')) {
-        const data={candidates:[{content:{parts:[{text:'모의 응답 완료'}]}}]};
+        const data={candidates:[{finishReason:'STOP',content:{parts:[{text:'모의 응답 완료'}]}}]};
         return new Response('data: '+JSON.stringify(data)+'\n\n',{headers:{'content-type':'text/event-stream'}});
       }
       const items=[{kind:'event',title:'시연 일정',date:'2028-03-21',time:'14:25',location:'회의실'},
@@ -64,6 +66,11 @@ try {
   });
   await page.goto('http://localhost/index.html');
   await click('#startNow');
+  const appSource = readFileSync('src/app.js','utf8');
+  const exposed = [...appSource.matchAll(/Object\.assign\(window,\s*\{([\s\S]*?)\}\);/g)]
+    .flatMap(m=>m[1].replace(/\/\/[^\n]*/g,'').split(',').map(s=>s.trim()).filter(Boolean));
+  assert.ok(exposed.length > 0);
+  assert.deepEqual(await page.evaluate(names=>names.filter(n=>typeof window[n]!=='function'),exposed),[]);
   if(process.argv.includes('--todo')){await verifyTodoFit(page);assert.deepEqual(errors,[]);}
   else if(process.argv.includes('--cards')){await verifyCardFit(page);assert.deepEqual(errors,[]);}
   else {
@@ -141,9 +148,26 @@ try {
   const backup=await page.evaluate(()=>new TextDecoder().decode(qa.files.get('한글 테스트.json')));
   assert.ok(!backup.includes('qa-input'));
   assert.equal(JSON.parse(backup).settings.localEvents[0].title,'시연 일정');
+  await page.evaluate(()=>{
+    const file = '한글 테스트.json';
+    const state = JSON.parse(new TextDecoder().decode(qa.files.get(file)));
+    state.widgets.find(w=>w.type==='drive').source.folderId = 'imported-folder';
+    state.settings.windowTransparency = 28;
+    qa.files.set(file, new TextEncoder().encode(JSON.stringify(state)));
+  });
   await click('#spImportBtn');
   await click('#confirmChange [value=accept]');
   await page.waitForFunction(()=>document.getElementById('toast').textContent.includes('가져오기 완료'));
+  if (!await page.locator('#settingsOverlay.sp-open').count()) await click('#quickSettings');
+  assert.equal(await page.inputValue('#spWeeklyId'),'imported-folder');
+  assert.equal(await page.inputValue('#spTransparencySlider'),'28');
+  await click('.sp-tab[data-tab=display]');
+  await click('#spTransparencyReset');
+  await click('.sp-apply-btn');
+  await page.locator('#settingsOverlay').waitFor({state:'hidden'});
+  const applied = await page.evaluate(()=>JSON.parse(new TextDecoder().decode(qa.files.get('dashboard-state.json'))));
+  assert.equal(applied.settings.windowTransparency,0);
+  assert.equal(applied.widgets.find(w=>w.type==='drive').source.folderId,'imported-folder');
   const zip=new JSZip();
   zip.file('word/document.xml','<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>한글 문서</w:t></w:r></w:p></w:body></w:document>');
   zip.file('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/></Types>');
@@ -158,6 +182,7 @@ try {
   },[docx,xlsx]);
   assert.match(readers[0].text||readers[0].error,/한글 문서/);
   assert.match(readers[1].text||readers[1].error,/한글 표,42/);
+  await verifyGeminiModels(page,assert);
   await verifyUpdater(page);
   assert.deepEqual(errors,[]);
   console.log('PASS diary events, updater, Chrome 8 sizes / autostart failure / AI review and cancel, 429 / backup / DOCX XLSX');

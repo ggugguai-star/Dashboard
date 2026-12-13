@@ -7,6 +7,7 @@ import { showToast } from "./ui-utils.js";
 import { openPath } from "./native-bridge.js";
 import { refreshCategoryUi } from "./widget-mount.js";
 import { selectDownloadFolder } from "./native-services.js";
+import { _gcalCache } from "./calendar-cache.js";
 
 /* ── 카테고리 패널 드래그 정렬 ── */
 export function initPanelDragSort(){
@@ -125,12 +126,24 @@ export function getDriveFileIcon(mimeType) {
   return '📄';
 }
 
+export function clearDriveBrowsers() {
+  for (const state of Object.values(_driveNav)) {
+    Object.assign(state,{folderId:state.rootId || '',breadcrumbs:[],files:[],loading:false,authError:true});
+  }
+  for (const el of document.querySelectorAll('.drive-browser .db-list, .drive-browser .db-crumbs')) {
+    el.textContent = 'Google 미연결';
+  }
+  if (sessionState._drvCtx) closeDrvCtx();
+  if (sessionState._drvMove) closeDrvMove();
+}
+
 export function buildDriveBrowser(cat) {
   const key = cat.color;
   if (!_driveNav[key]) {
     _driveNav[key] = { folderId: cat.driveRootId || '', breadcrumbs: [], files: [], loading: false };
   }
   const state = _driveNav[key];
+  state.rootId = cat.driveRootId || '';
 
   const browser = document.createElement('div');
   browser.className = 'drive-browser';
@@ -202,7 +215,7 @@ export function buildDriveBrowser(cat) {
       return;
     }
     if (state.errMsg) {
-      listEl.innerHTML = `<div class="db-empty">❌ ${state.errMsg}</div>`;
+      listEl.textContent = '❌ ' + state.errMsg;
       return;
     }
     if (!state.files.length) {
@@ -263,7 +276,9 @@ export function buildDriveBrowser(cat) {
     renderCrumbs();
     renderList();
 
+    const session = _gcalCache;
     const result = await listDriveFolder(folderId || '');
+    if (session !== _gcalCache || state.folderId !== folderId) return;
     state.loading = false;
     if (result.error === 'not_authenticated') {
       state.authError = true;
@@ -384,10 +399,11 @@ async function drvMoveLoadFolder(folderId) {
   addCrumb('내 드라이브', '', sessionState._drvMove.navStack.length > 0);
   sessionState._drvMove.navStack.forEach((s, i) => addCrumb(s.name, s.id, i < sessionState._drvMove.navStack.length - 1));
 
+  const move = sessionState._drvMove;
   const result = await listDriveFolder(folderId || '');
-  if (!sessionState._drvMove) return;
+  if (move !== sessionState._drvMove) return;
   if (result.error) {
-    listEl.innerHTML = `<div style="padding:14px;text-align:center;color:#dc2626;font-size:12px">❌ ${result.error}</div>`;
+    listEl.textContent = '❌ ' + result.error;
     return;
   }
   const folders = (result.files || []).filter(f => f.mimeType === 'application/vnd.google-apps.folder' && f.id !== sessionState._drvMove.file.id);

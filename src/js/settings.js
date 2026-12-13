@@ -24,12 +24,30 @@ import { showToast } from "./ui-utils.js";
 import { initGoogleTasksSync, reloadDriveImages, syncCalendarSilent, updateGoogleChip } from "./google-sync.js";
 import { getAuthStatus } from "./native-services.js";
 
+// Preview only the rendered window. Background saves must keep the committed value.
+function previewTransparency(percent) {
+  const slider = document.getElementById('spTransparencySlider');
+  slider.value = percent;
+  slider.style.setProperty('--pct', (percent / slider.max * 100) + '%');
+  slider.setAttribute('aria-valuetext', percent + '%');
+  document.getElementById('spTransparencyVal').value = percent + '%';
+  document.documentElement.style.setProperty('--window-opacity', (100 - percent) / 100);
+}
+
+export function restoreWindowTransparency() {
+  previewTransparency(sessionState._widgetGridState?.settings?.windowTransparency ?? 0);
+}
+
 export function openSettings(){
   sessionState.savedScale = sessionState.spScale = sessionState.userScale;
 
   // UI 초기화
   renderSpWidgetList();
   syncSpScaleUI(sessionState.spScale);
+  restoreWindowTransparency();
+  const slider = document.getElementById('spTransparencySlider');
+  slider.oninput = () => previewTransparency(slider.valueAsNumber);
+  document.getElementById('spTransparencyReset').onclick = () => previewTransparency(0);
   buildColorPalette();
   const addW = document.getElementById('spAddWidgetBtn');
   if (addW && !addW.dataset.bound) {
@@ -49,7 +67,10 @@ export function openSettings(){
   // Drive 폴더 ID 복원
   const spW = document.getElementById('spWeeklyId');
   const spM = document.getElementById('spMemoId');
-  if(spW) spW.value = sessionState._widgetGridState?.widgets.find(w => w.type === 'drive')?.source?.folderId ?? localStorage.getItem('driveWeeklyId') ?? '';
+  if(spW) {
+    spW.value = sessionState._widgetGridState?.widgets.find(w => w.type === 'drive')?.source?.folderId ?? localStorage.getItem('driveWeeklyId') ?? '';
+    spW.defaultValue = spW.value;
+  }
   if(spM) spM.value = localStorage.getItem('driveMemoId')   || '';
 
   // 자동 실행 상태 동기화
@@ -66,7 +87,12 @@ export function openSettings(){
 
 export function closeSettings(){
   const overlay = document.getElementById('settingsOverlay');
-  if (overlay.classList.contains('sp-open') && sessionState.savedScale !== sessionState.userScale) applyScale(sessionState.savedScale);
+  if (overlay.classList.contains('sp-open')) {
+    restoreWindowTransparency();
+    if (sessionState.savedScale !== sessionState.userScale) applyScale(sessionState.savedScale);
+    const folder = document.getElementById('spWeeklyId');
+    folder.value = folder.defaultValue;
+  }
   overlay.classList.remove('sp-open');
   // 팔레트 닫기 (pal-open 클래스 제거)
   document.getElementById('colorPalette').classList.remove('pal-open');
@@ -101,11 +127,13 @@ export function spScalePreset(val){
 export function syncSpScaleUI(val){
   const pct = (val-70)/(150-70)*100;
   const sl = document.getElementById('spScaleSlider');
-  if(sl){ sl.value = val; sl.style.setProperty('--pct', pct+'%'); }
+  if(sl){ sl.value = val; sl.style.setProperty('--pct', pct+'%'); sl.setAttribute('aria-valuetext', val+'%'); }
   const sv = document.getElementById('spScaleVal');
   if(sv) sv.textContent = val + '%';
   document.querySelectorAll('.sp-preset-btn').forEach(el => {
-    el.classList.toggle('sel', parseInt(el.textContent) === val);
+    const selected = parseInt(el.textContent) === val;
+    el.classList.toggle('sel', selected);
+    el.setAttribute('aria-pressed', String(selected));
   });
 }
 
@@ -413,28 +441,39 @@ export function driveFolderId(value) {
 }
 
 export async function applySettings(){
+  const overlay = document.getElementById('settingsOverlay');
+  if (overlay.hasAttribute('aria-busy')) return;
+  overlay.setAttribute('aria-busy','true');
   try {
-    // 1) 배율 적용
-    applyScale(sessionState.spScale);
-
-    // 2) Drive 폴더 ID 저장
+    // 화면과 Drive 설정을 한 번에 저장한 뒤에만 미리보기를 확정한다.
     const wId = driveFolderId(document.getElementById('spWeeklyId')?.value);
     if (wId === null) { switchSpTab('google'); showToast('Drive 폴더 주소를 확인하세요.'); return; }
-    if (sessionState._widgetGridState) {
-      const drive = sessionState._widgetGridState.widgets.find(w => w.type === 'drive');
-      if (drive) drive.source = { ...drive.source, folderId:wId };
-      sessionState._widgetGridState.settings.scale = sessionState.userScale;
-      await saveState(sessionState._widgetGridState, {immediate:true});
-    }
-    sessionState.savedScale = sessionState.userScale;
+    const state = sessionState._widgetGridState;
+    if (!state) { showToast('대시보드를 불러온 뒤 다시 적용해 주세요.'); return; }
+    const windowTransparency = document.getElementById('spTransparencySlider').valueAsNumber;
+    const drive = state.widgets.find(w => w.type === 'drive');
+    const widgets = state.widgets.map(w => w === drive ? {...w,source:{...w.source,folderId:wId}} : w);
+    const settings = { ...state.settings, scale:sessionState.spScale, windowTransparency };
+    await saveState({ ...state, widgets, settings }, {immediate:true});
+    if (drive) drive.source = { ...drive.source, folderId:wId };
+    Object.assign(state.settings, { scale:settings.scale, windowTransparency });
+    document.getElementById('spWeeklyId').defaultValue = wId;
+    sessionState.savedScale = settings.scale;
     const mId = document.getElementById('spMemoId')?.value?.trim()   || '';
     localStorage.setItem('driveWeeklyId', wId);
     localStorage.setItem('driveMemoId',   mId);
 
-    // 5) 배율 저장
-    localStorage.setItem('appScale', String(sessionState.userScale));
+    localStorage.setItem('appScale', String(settings.scale));
+    closeSettings();
+  } catch(err) {
+    console.error('applySettings error:', err);
+    showToast('⚠️ 설정 적용 중 오류가 발생했어요');
+    return;
+  } finally {
+    overlay.removeAttribute('aria-busy');
+  }
 
-    // 6) Google 연결 상태·Drive 패널 동기화 (UI만 연결됨 / API 실패 불일치 방지)
+  try {
     const auth = await getAuthStatus();
     updateGoogleChip(auth.authenticated);
     updateSettingsGoogleStatus(auth.authenticated);
@@ -446,10 +485,8 @@ export async function applySettings(){
       showToast('⚠️ Google 토큰 갱신 실패 — 설정 > Google에서 다시 연결해 주세요', 5000);
     }
 
-    closeSettings();
     showToast('설정을 적용했어요');
-  } catch(err) {
-    console.error('applySettings error:', err);
-    showToast('⚠️ 설정 적용 중 오류가 발생했어요');
+  } catch {
+    showToast('설정은 저장했지만 Google 연결을 확인하지 못했어요.');
   }
 }

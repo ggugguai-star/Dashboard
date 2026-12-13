@@ -1,5 +1,5 @@
 import { computeDday, formatPomoTime } from "../local-widgets.js";
-import { sessionState } from "./session.js";
+import { dashboardActions, sessionState } from "./session.js";
 import { saveState } from "../store.js";
 import {
   DEFAULT_GEOCODE_TTL_MS,
@@ -377,6 +377,11 @@ function bindStickyWidget(w){
   const ta = document.getElementById(`localSticky_${w.id}`);
   if (!ta) return;
   ta.value = w.text || '';
+  if (w.config?.briefing) {
+    ta.readOnly = true;
+    queueMicrotask(()=>dashboardActions.updateBriefing?.());
+    return;
+  }
   ta.oninput = () => {
     const active = sessionState._widgetGridState?.widgets.find(item => item.id === w.id);
     if (active) active.text = ta.value;

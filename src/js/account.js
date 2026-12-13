@@ -3,6 +3,8 @@ import { saveState } from "../store.js";
 import { confirmChange } from "./desktop.js";
 import { refreshPcEvents } from "./agenda.js";
 import { clearCalendarSession } from "./calendar-cache.js";
+import { clearDriveWidgets } from "./drive-cards.js";
+import { clearDriveBrowsers } from "./drive-browser.js";
 import { openExternalUrl, openPath, tInvoke } from "./native-bridge.js";
 import {
   beginInstallUpdate,
@@ -17,6 +19,7 @@ import {
 import { showToast } from "./ui-utils.js";
 import {
   initGoogleTasksSync,
+  mergeTaskList,
   reloadDriveImages,
   renderCal,
   syncCalendarSilent,
@@ -250,7 +253,12 @@ export function updateSettingsGoogleStatus(connected){
 
 /* Google 연결 해제 */
 export async function doGoogleDisconnect(){
-  await googleDisconnect();
+  try {
+    await googleDisconnect();
+  } catch {
+    showToast('Google 연결을 해제하지 못했습니다. Windows 자격 증명 관리자를 확인하세요.',6000);
+    return;
+  }
   clearCalendarSession();
   refreshPcEvents();
   sessionState.gcalEvents = {};
@@ -258,12 +266,23 @@ export async function doGoogleDisconnect(){
   renderCal();
   updateGoogleChip(false);
   updateSettingsGoogleStatus(false);
-  sessionState.driveImgFiles = { weekly:[], memo:[] };
+  clearDriveWidgets();
+  clearDriveBrowsers();
   dashboardActions.showDriveEmpty('weekly','Google 미연결');
   dashboardActions.showDriveEmpty('memo',  'Google 미연결');
   // Tasks 상태 초기화
   sessionState._gtasksListId = null;
   localStorage.removeItem('gtasksListId');
+  localStorage.removeItem('gtasksLastSync');
+  const state = sessionState._widgetGridState;
+  for (const w of state?.widgets || []) {
+    if (w.type === 'todo') mergeTaskList(w, null, []);
+  }
+  dashboardActions.renderAllTodoWidgets();
+  if (state) {
+    try { await saveState(state, {immediate:true}); }
+    catch { showToast('Google 연결은 해제했지만 이 PC의 할 일 목록 정리를 저장하지 못했어요.',6000); return; }
+  }
   document.querySelectorAll('.todo-sync-btn').forEach((btn) => { btn.style.display = 'none'; });
   showToast('🔌 Google 연결이 해제됐어요');
 }

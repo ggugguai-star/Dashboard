@@ -30,10 +30,8 @@ import {
 } from "../widget-grid.js";
 import {
   _ensureWxTimer,
-  _gemStreamAbort,
   _populateWeatherPlaceSelect,
   _stickySaveTimers,
-  _stopGeminiReveal,
   _stopWxTimerIfNone,
   _wxGeoResults,
   fetchAllWeatherWidgets,
@@ -67,6 +65,7 @@ import {
   _populateClockTzSelect,
   _populateGeminiModelSelect,
   bindGeminiWidget,
+  clearGeminiDrafts,
   closeGeminiKeyGuideModal,
   initGeminiWidgetRuntimes,
   openGeminiKeyGuideModal,
@@ -74,9 +73,9 @@ import {
   setDeviceKey,
 } from "./gemini-chat.js";
 import { renderAllGWorkspaceWidgets, syncAllDriveWidgets, syncAllGWorkspaceWidgetsAll } from "./drive-cards.js";
-import { driveFolderId, renderSpWidgetList, syncSpScaleUI } from "./settings.js";
+import { closeSettings, driveFolderId, renderSpWidgetList, restoreWindowTransparency, syncSpScaleUI } from "./settings.js";
 import { evdToggleAllDay, openEvDialog, setEvTime } from "./event-dialog.js";
-import { initGoogleTasksSync, syncGoogleTasks } from "./google-sync.js";
+import { initGoogleTasksSync, syncGoogleTasks, readTaskSource, _todoWidgetListId } from "./google-sync.js";
 import { applyScale } from "./display.js";
 import { initWidgetTypePickerIcons } from "./widget-icons.js";
 
@@ -108,6 +107,9 @@ async function applyImportedDashboardState(imported) {
   const scale = imported?.settings?.scale ?? 100;
   sessionState.savedScale = sessionState.spScale = scale;
   localStorage.setItem('appScale',String(scale));
+  const folder = imported.widgets.find(w=>w.type==='drive')?.source?.folderId ?? '';
+  localStorage.setItem('driveWeeklyId', folder);
+  document.getElementById('spWeeklyId').value = folder;
   sessionState.calAlarms = imported?.settings?.calAlarms || {};
   localStorage.setItem('calAlarms',JSON.stringify(sessionState.calAlarms));
   sessionState.userScale = scale;
@@ -167,7 +169,11 @@ async function importDashboardState() {
     if (imported.secrets) delete imported.secrets.geminiApiKey;
     if (imported.settings) delete imported.settings.geminiApiKey;
     await saveState(imported, { immediate: true });
+    for (const w of sessionState._widgetGridState?.widgets || []) {
+      if (w.type === 'gemini') clearGeminiDrafts(w.id);
+    }
     sessionState._widgetGridState = imported;
+    closeSettings();
     await applyImportedDashboardState(imported);
     showToast('✅ 가져오기 완료');
   } catch (e) {
@@ -196,6 +202,11 @@ export async function _remountWidgetGridState(){
   if (!mount || !sessionState._widgetGridState) return;
   const wasLayoutEditing = isEditMode();
   const layoutEditFocusId = wasLayoutEditing ? getEditFocusWidgetId() : null;
+  const prompts = new Map();
+  for (const w of sessionState._widgetGridState.widgets.filter(x => x.type === 'gemini')) {
+    const text = document.getElementById('gemInput_' + w.id)?.value;
+    if (text) prompts.set(w.id,text);
+  }
   syncWidgetAnchors(sessionState._widgetGridState);
   const anchors = collectPanelAnchors(sessionState._widgetGridState);
   sessionState._widgetGridTeardown = remountWidgetGrid(mount, sessionState._widgetGridState, anchors, sessionState._widgetGridTeardown, dashboardActions._widgetGridMountHooks());
@@ -206,6 +217,10 @@ export async function _remountWidgetGridState(){
   renderAllTodoWidgets();
   initLocalWidgetRuntimes(sessionState._widgetGridState);
   initGeminiWidgetRuntimes(sessionState._widgetGridState);
+  for (const [id,text] of prompts) {
+    const input = document.getElementById('gemInput_' + id);
+    if (input) input.value = text;
+  }
   renderAllGWorkspaceWidgets();
   void syncAllDriveWidgets();
   if (wasLayoutEditing) {
@@ -241,9 +256,7 @@ export async function deleteWidgetById(widgetId, { confirm: askConfirm = true } 
   if (askConfirm && !await confirmChange('이 위젯을 삭제할까요?')) return;
   const prev = _stickySaveTimers.get(widgetId);
   if (prev) { clearTimeout(prev); _stickySaveTimers.delete(widgetId); }
-  _gemStreamAbort.get(widgetId)?.abort();
-  _gemStreamAbort.delete(widgetId);
-  _stopGeminiReveal(widgetId);
+  clearGeminiDrafts(widgetId);
   sessionState._widgetGridState = removeWidget(sessionState._widgetGridState, widgetId);
   _calWidgetState.delete(widgetId);
   renderSpWidgetList();
@@ -432,7 +445,19 @@ async function saveWidgetSourceDialog(){
     }
   }
   const savedId = sessionState._widgetSourceEditId;
-  sessionState._widgetGridState = updateWidgetSource(sessionState._widgetGridState, savedId, patch);
+  const original = sessionState._widgetGridState;
+  const next = updateWidgetSource(original, savedId, patch);
+  if (w.type === 'todo') {
+    const nextWidget = next.widgets.find(item => item.id === savedId);
+    if (_todoWidgetListId(w) !== _todoWidgetListId(nextWidget)) {
+      if (!await readTaskSource(nextWidget)) {
+        showToast('새 할 일 목록을 읽지 못해 기존 목록을 유지합니다. 연결과 권한을 확인하세요.');
+        return;
+      }
+      if (savedId !== sessionState._widgetSourceEditId || original !== sessionState._widgetGridState) return;
+    }
+  }
+  sessionState._widgetGridState = next;
   closeWidgetSourceDialog();
   await _remountWidgetGridState();
   await saveState(sessionState._widgetGridState, { immediate: true });
@@ -495,6 +520,7 @@ export async function initWidgetGrid(){
     if (firstRun) document.getElementById('firstSteps')?.showModal();
     if (sessionState._widgetGridTeardown) sessionState._widgetGridTeardown();
     sessionState._widgetGridState = state;
+    restoreWindowTransparency();
     dashboard.classList.add('widget-grid-active');
     root.style.display = '';
     syncWidgetAnchors(state);
@@ -592,20 +618,48 @@ export function searchEntries() {
   return rows;
 }
 
-export function reviewPlan(draft) {
+function clearEmptyPlanDate(event) {
+  const input = event.currentTarget;
+  if (!input.value.trim()) delete input.dataset.planDate;
+}
+
+export function reviewPlan(draft, beforeOpen) {
+  const widgets = sessionState._widgetGridState?.widgets || [];
+  function missingWidget(name) {
+    const message = name + ' 위젯을 먼저 추가하세요.';
+    if (beforeOpen) throw new Error(message);
+    showToast(message);
+    openWidgetTypePicker();
+  }
   if (draft.kind === 'task') {
-    const target = sessionState._widgetGridState.widgets.find(w => w.type === 'todo');
-    if (!target) { showToast('할 일 위젯을 먼저 추가하세요.'); openWidgetTypePicker(); return; }
+    const target = widgets.find(w => w.type === 'todo');
+    if (!target) return missingWidget('할 일');
     const input = document.getElementById('todoInput_' + target.id);
+    if (!input || input.disabled || input.readOnly || input.value.trim()) {
+      const message = input?.value.trim() ? '작성 중인 할 일을 먼저 저장하세요.' : '할 일 위젯의 입력란을 열 수 없습니다.';
+      if (beforeOpen) throw new Error(message);
+      focusCard(target.id);
+      showToast(message);
+      return;
+    }
+    beforeOpen?.();
     focusCard(target.id);
-    if (!input || input.value.trim()) { showToast('작성 중인 할 일을 먼저 저장하세요.'); return; }
     input.value = [draft.title, draft.date, draft.time, draft.location].filter(Boolean).join(' · ');
+    input.dataset.planDate = draft.date || '';
+    input.addEventListener('input', clearEmptyPlanDate);
     input.focus();
-    showToast('내용을 확인하고 Enter를 눌러 추가하세요.');
+    const destination = _todoWidgetListId(target) ? 'Google Tasks와 동기화' : '이 PC에만 저장';
+    showToast(`‘${target.title || '메모 · 할 일'}’ 위젯 · ${destination}. 내용과 마감일을 확인하고 Enter를 눌러 추가하세요.`, 5500);
     return;
   }
-  const target = sessionState._widgetGridState.widgets.find(w => w.type === 'calendar');
-  if (!target) { showToast('캘린더 위젯을 먼저 추가하세요.'); openWidgetTypePicker(); return; }
+  const target = widgets.find(w => w.type === 'calendar');
+  if (!target) return missingWidget('캘린더');
+  if (beforeOpen) {
+    const dialog = document.getElementById('evDialog');
+    if (!dialog?.querySelector('#evdTitle')) throw new Error('일정 입력창을 열 수 없습니다.');
+    if (dialog.classList.contains('evd-open')) throw new Error('작성 중인 일정을 먼저 저장하거나 닫으세요.');
+    beforeOpen();
+  }
   setActiveCalendarWidget(target.id);
   const now = new Date();
   const [y,m,d] = draft.date ? draft.date.split('-').map(Number) : [now.getFullYear(),now.getMonth()+1,now.getDate()];
@@ -619,5 +673,7 @@ export function reviewPlan(draft) {
     setEvTime('evdStartTime', draft.time);
     setEvTime('evdEndTime', p((Number(hh)+1)%24) + ':' + mm);
   }
-  if (!draft.date) showToast('날짜를 알 수 없어 오늘로 열었어요. 저장 전 확인하세요.');
+  const destination = document.getElementById('evdTarget').value === 'google' ? 'Google 캘린더' : '이 PC';
+  const notice = draft.date ? '저장 위치와 일정을 확인하세요.' : '날짜를 알 수 없어 오늘로 열었어요. 저장 전 확인하세요.';
+  showToast(`‘${target.title || '캘린더'}’ 위젯 · ${destination}. ${notice}`, 5000);
 }

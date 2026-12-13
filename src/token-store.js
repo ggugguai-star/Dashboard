@@ -84,11 +84,8 @@ export async function saveTokens(tokens) {
 }
 
 export async function clearTokens() {
-  try {
-    await clearSecureStore();
-  } catch (err) {
-    console.warn('[TokenStore] 토큰 삭제 실패:', err);
-  }
+  await clearSecureStore();
+  if (await invoke('token_secure_load')) throw new Error('Google 인증 정보가 남아 있습니다.');
 }
 
 export async function isAuthenticated() {

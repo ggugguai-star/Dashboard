@@ -1,6 +1,7 @@
 import {verifyMotion} from './verify-motion.mjs';
 import {decorate,assertDecorations} from './verify-diary.mjs';
 import {verifyWidgets} from './verify-widgets.mjs';
+import JSZip from 'jszip';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -30,6 +31,22 @@ const webviewDir = path.join(testDir, 'webview');
 const evidence = { testDir, runs: [] };
 let child;
 let appStarted = false;
+
+function samplePDF() {
+  const ops = 'BT /F1 12 Tf 10 20 Td (DEMO 432) Tj ET';
+  const objects=[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 80] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Length '+ops.length+' >>\nstream\n'+ops+'\nendstream'];
+  let buf='%PDF-1.4\n',xref='xref\n0 6\n0000000000 65535 f \n';
+  objects.forEach((s,i)=>{
+    xref+=String(buf.length).padStart(10,'0')+' 00000 n \n';
+    buf+=(i+1)+' 0 obj\n'+s+'\nendobj\n';
+  });
+  return buf+xref+'trailer\n<< /Root 1 0 R /Size 6 >>\nstartxref\n'+buf.length+'\n%%EOF';
+}
 
 async function until(getValue, description, timeout = 20000) {
   const deadline = Date.now() + timeout;
@@ -80,7 +97,7 @@ async function launch() {
   });
   await page.waitForFunction(() => window.__dashReady === true);
   assert.equal(await page.evaluate(() => window.__TAURI__.app.getIdentifier()), 'com.work.dashboard.quality');
-  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '3.8.1');
+  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '4.1.0');
   return { browser, page };
 }
 
@@ -132,8 +149,11 @@ try {
   await page.locator('[data-size="840,740"]').click();
   await page.waitForFunction(()=>innerWidth===840);
   await page.locator('.sp-preset-btn').filter({hasText:'110%'}).click();
+  await page.locator('#spTransparencySlider').press('End');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('screenWrap')).opacity),'0.3');
   await page.locator('.sp-cancel-btn:visible').last().click();
   assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--scale')),'1');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'1');
   evidence.firstSettings = true;
   await page.locator(cells).nth(6).waitFor({state:'attached'});
   const resize = async (width,height) => {
@@ -201,10 +221,50 @@ try {
   assert.equal(await page.locator('#matches button').count(),1);
   await page.keyboard.press('Enter');
   await page.locator('#quickPlan').click();
+  const expectedModels=['gemini-3.5-flash-lite','gemini-4-hydrogen','gemini-3.1-flash-lite',
+    'gemini-3.8-flash','gemini-3.6-flash','gemini-3-flash-preview'];
+  const options=sel=>page.locator(sel+' option').evaluateAll(nodes=>nodes.map(n=>n.value));
+  assert.deepEqual(await options('#planModel'),expectedModels);
+  await page.selectOption('#planModel','gemini-3.8-flash');
+  assert.equal(await page.getAttribute('#planQuota','data-remaining'),'20');
   await snap(page,'07-plan');
   await page.locator('#planSubmit').click();
   await page.locator('#wsfGeminiKey').waitFor();
+  assert.deepEqual(await options('#wsfGeminiModel'),expectedModels);
+  await page.selectOption('#wsfGeminiModel','gemini-3.8-flash');
+  await page.locator('.gem-adjust summary').click();
+  await page.fill('#wsfUsed','4');
+  await page.locator('#wsfAdjust').click();
+  assert.equal(await page.getAttribute('#wsfGeminiQuota','data-remaining'),'16');
+  await page.locator('.gem-adjust summary').click();
+  await snap(page,'07-free-model');
   await page.locator('#widgetSourceCancel').click();
+  await page.locator('#quickAssistant').click();
+  await page.locator('#assistant[open]').waitFor();
+  assert.equal(await page.locator('#asTools [data-tool]').count(),15);
+  assert.match(await page.inputValue('#asAnswer'),/다시 열어 확인/);
+  await snap(page,'07-briefing');
+  assert.deepEqual(await page.locator('#asEngine option').evaluateAll(nodes=>nodes.map(n=>n.value)),['basic','google']);
+  await page.locator('#asTools [data-tool="proof"]').click();
+  await page.selectOption('#asEngine','google');
+  assert.deepEqual(await options('#asModel'),expectedModels);
+  await page.fill('#asInput','비공개 합성 자료');
+  assert.ok(await page.locator('#asPublic').isDisabled());
+  await page.locator('#asTools [data-tool="official"]').click();
+  const zip=new JSZip();
+  zip.file('Contents/section0.xml','<hp:sec xmlns:hp="urn:hwp"><hp:p><hp:t>제출 기한 금요일</hp:t></hp:p></hp:sec>');
+  await page.locator('#asUpload').setInputFiles([
+    {name:'공문.hwpx',mimeType:'application/zip',buffer:await zip.generateAsync({type:'nodebuffer'})},
+    {name:'공개.pdf',mimeType:'application/pdf',buffer:Buffer.from(samplePDF())}
+  ]);
+  await page.waitForFunction(()=>document.querySelectorAll('#asFiles button').length===2||document.querySelector('#asStatus').dataset.error==='true');
+  assert.equal(await page.locator('#asFiles button').count(),2,await page.textContent('#asStatus'));
+  await page.selectOption('#asEngine','google');
+  assert.match(await page.textContent('#asPayload'),/제출 기한 금요일/);
+  assert.match(await page.textContent('#asPayload'),/DEMO 432/);
+  assert.equal(await page.locator('#asPublic').isChecked(),false);
+  await page.locator('#asClose').click();
+  evidence.assistant = { tools:15, privacyBlock:true, googleOnly:true, bundledReaders:['hwpx','pdf'] };
   const note=page.locator('.widget-cell[data-widget-id="cat-1"] .note-input');
   await note.fill('재실행 메모');
   await note.press('Enter');
@@ -321,6 +381,12 @@ try {
   evidence.saved = afterDisk;
   evidence.beforeDom = beforeDom;
   evidence.afterDom = afterDom;
+  await page.locator('#quickSettings').click();
+  await page.locator('#spTransparencySlider').fill('35');
+  await page.locator('.sp-apply-btn').click();
+  await page.locator('.settings-overlay').waitFor({state:'hidden'});
+  assert.equal((await readState()).settings.windowTransparency,35);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'0.65');
   await quit(first);
 
   const second = await launch();
@@ -328,6 +394,20 @@ try {
   assert.ok(await second.page.locator('#setupOverlay').isHidden());
   assert.deepEqual(await layoutFromDisk(), afterDisk);
   assert.deepEqual(await layoutFromDom(second.page), afterDom);
+  assert.equal(await second.page.inputValue('#spTransparencySlider'),'35');
+  assert.equal(await second.page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'0.65');
+  await second.page.locator('#quickSettings').click();
+  await second.page.locator('#spTransparencyReset').click();
+  await second.page.locator('.sp-apply-btn').click();
+  await second.page.locator('.settings-overlay').waitFor({state:'hidden'});
+  assert.equal((await readState()).settings.windowTransparency,0);
+  assert.equal(await second.page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'1');
+  evidence.windowTransparency = {cancel:true, restored:35, reset:0};
+  await second.page.locator('#quickPlan').click();
+  assert.equal(await second.page.inputValue('#planModel'),'gemini-3.8-flash');
+  assert.equal(await second.page.getAttribute('#planQuota','data-remaining'),'16');
+  await second.page.locator('#planner [data-close]').click();
+  evidence.modelAndUsageRestored = true;
   const restoredCategory = second.page.locator(`${cells}[data-widget-id="cat-2"] .item-lbl`);
   if (evidence.categoryDrag) {
     const state = await readState();

@@ -356,6 +356,8 @@ function closeChipTimePicker(){
 /* ════════════════════════════════════════ */
 
 export function openEvDialog(year, month, day, existingEv){
+  const editRange = existingEv?.editRange;
+  if (editRange) existingEv = { ...existingEv, ...editRange };
   const draft = evdDraft = {
     existing: existingEv,
     id: existingEv?.id,
@@ -370,7 +372,7 @@ export function openEvDialog(year, month, day, existingEv){
   title.parentElement.querySelector('.diary-trigger')?.remove();
   title.before(trigger);
   const isEdit = !!existingEv;
-  document.getElementById('eventHeading').textContent = isEdit ? '일정 수정' : '일정 추가';
+  document.getElementById('eventHeading').textContent = editRange ? '일정 수정 · '+editRange.label : isEdit ? '일정 수정' : '일정 추가';
   const target = document.getElementById('evdTarget');
   target.value = isEdit ? (existingEv.local ? 'pc' : 'google') : (document.getElementById('tbGoogleUser')?.classList.contains('is-offline') ? 'pc' : 'google');
   target.disabled = isEdit;

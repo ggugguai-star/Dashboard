@@ -50,7 +50,8 @@ import {
 } from "./widget-manager.js";
 import { initDashboard, syncGoogleTasks } from "./google-sync.js";
 import { getAuthStatus, showDesktopPeek } from "./native-services.js";
-import { setActiveCalendarWidget } from "./calendar-cache.js";
+import { _gcalCache, setActiveCalendarWidget } from "./calendar-cache.js";
+import { invalidateCache } from "../google-cache.js";
 import { openGoogleCalendar, saveLegacyAppData } from "./account.js";
 import { fetchAllWeatherWidgets } from "./local-cards.js";
 import { doSetupGoogleConnect } from "./alarms.js";
@@ -126,7 +127,7 @@ export async function driveRefresh(type){
 /* ── 동기화 버튼 (Google Calendar · Drive · Tasks · Workspace · 날씨) ── */
 export async function doSync(){
   const btn = document.getElementById('btnSync');
-  if (!btn) return;
+  if (!btn || btn.classList.contains('spinning')) return;
   btn.classList.add('spinning');
   showToast('🔄 동기화 중...');
 
@@ -137,12 +138,18 @@ export async function doSync(){
       return;
     }
 
-    await syncAllCalendarWidgets();
-    await syncAllDriveWidgets();
-    await syncAllGWorkspaceWidgetsAll();
-    await syncGoogleTasks(false);
+    const session = _gcalCache;
+    invalidateCache(session,'cal:');
+    invalidateCache(session,'drive:');
+    const failures = [];
+    if (!await syncAllCalendarWidgets()) failures.push('캘린더');
+    if (!await syncAllDriveWidgets({force:true})) failures.push('Drive');
+    if (!await syncAllGWorkspaceWidgetsAll()) failures.push('Google 문서');
+    if (!await syncGoogleTasks(true)) failures.push('Tasks');
     await fetchAllWeatherWidgets();
-    showToast('✅ 동기화 완료');
+    if (session !== _gcalCache) return;
+    if (failures.length) showToast('동기화 실패 · ' + failures.join(', ') + ' 연결과 권한을 확인하세요.',6000);
+    else showToast('✅ 동기화 완료');
   } catch (e) {
     console.warn('[doSync]', e);
     showToast('❌ 동기화 중 오류가 발생했어요');

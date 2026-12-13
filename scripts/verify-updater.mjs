@@ -77,6 +77,15 @@ export async function verifyUpdater(page) {
     assert.deepEqual(await run('current'), ['check']);
     assert.match(await status.innerText(), /최신 버전/);
     assert.deepEqual(await run('older'), ['check', ['close',15]]);
+    for(const [selector, value] of [['#spTransparencySlider','45'],['#spScaleSlider','110'],['#spWeeklyId','unsaved-folder']]){
+      const field=page.locator(selector);
+      const original=await field.inputValue();
+      const edit = next=>field.evaluate((el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));},next);
+      await edit(value);
+      assert.deepEqual(await run('draft'),['check',['close',15]],selector);
+      assert.match(await status.innerText(),/작성 중/);
+      await edit(original);
+    }
     const draft = page.locator('[id^="todoInput_"]').first();
     await draft.evaluate(el => { el.value = '등록 전 할 일'; });
     assert.deepEqual(await run('draft'), ['check', ['close',15]]);

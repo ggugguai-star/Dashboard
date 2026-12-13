@@ -1,7 +1,8 @@
 import { dashboardActions, sessionState } from "./session.js";
-import { tDialogOpen, tInvoke } from "./native-bridge.js";
+import { tDialogOpen, tInvoke, openExternalUrl } from "./native-bridge.js";
+import { modelInfo, sensitive, usageFor } from './gemini-usage.js';
+import { bindModelControl, bindUsageCorrection } from './gemini-controls.js';
 import {
-  GEMINI_MODELS,
   LARGE_FILE_BYTES,
   arrayBufferToBase64,
   extractDocxText,
@@ -10,7 +11,6 @@ import {
   streamGenerateContent,
 } from "../gemini.js";
 import {
-  DEFAULT_GEMINI_MODEL,
   appendGeminiMessage,
   createGeminiChat,
   getGeminiChat,
@@ -63,15 +63,14 @@ function mergeChat(next) {
 
 export function _populateGeminiModelSelect(sel, selected) {
   if (!sel) return;
-  sel.innerHTML = '';
-  for (const m of GEMINI_MODELS) {
-    const opt = document.createElement('option');
-    opt.value = m.id;
-    opt.textContent = m.label;
-    sel.appendChild(opt);
-  }
-  sel.value = DEFAULT_GEMINI_MODEL;
+  bindModelControl(sel,selected,document.getElementById('wsfGeminiQuota'));
+  const input = document.getElementById('wsfUsed');
+  input.closest('details').open = false;
+  bindUsageCorrection(sel,input,document.getElementById('wsfAdjust'));
+  document.getElementById('wsfGeminiLimit').onclick = () => void openExternalUrl('https://aistudio.google.com/rate-limit');
 }
+
+const badgeLabel = widget => modelInfo(widget.config?.model).label.replace(/^Gemini /,'');
 
 export function openGeminiKeyGuideModal() {
   document.getElementById('geminiKeyGuideDialog')?.classList.add('open');
@@ -101,7 +100,7 @@ export function createGeminiWidgetNode(widget) {
   const badge = document.createElement('span');
   badge.className = 'gem-model-badge';
   badge.id = `gemModelBadge_${sid}`;
-  badge.textContent = '3.5 Flash-Lite';
+  badge.textContent = badgeLabel(widget);
   ch.appendChild(chIcon);
   ch.appendChild(chTitle);
   ch.appendChild(badge);
@@ -248,7 +247,7 @@ function renderGeminiAttachPreview(widgetId) {
     chip.type = 'button';
     chip.className = 'gem-attach-chip';
     chip.title = file.name + ' 첨부 취소';
-    chip.textContent = file.name + ' ×';
+    chip.textContent = file.name + (file.sheetCount>1 ? ' · 시트 '+file.sheetCount+'개' : '') + ' ×';
     chip.onclick = () => {
       pending.splice(index,1);
       renderGeminiAttachPreview(widgetId);
@@ -271,11 +270,38 @@ function _setGeminiStreaming(widgetId, streaming) {
   if (input) input.disabled = !!streaming;
 }
 
+const chatDrafts = new Map();
+function activateChat(widgetId,next) {
+  const active = state => state.widgets.find(w=>w.id===widgetId)?.config?.activeChatId;
+  const previous = active(sessionState._widgetGridState);
+  const nextId = active(next);
+  const input = document.getElementById('gemInput_' + widgetId);
+  if (previous !== nextId) {
+    const drafts = chatDrafts.get(widgetId) || new Map();
+    chatDrafts.set(widgetId, drafts);
+    if (previous) drafts.set(previous, {text:input?.value || '',files:_gemPendingAttach.get(widgetId) || []});
+    const draft = drafts.get(nextId);
+    if (input) input.value = draft?.text || '';
+    _gemPendingAttach.set(widgetId,draft?.files || []);
+    drafts.delete(nextId);
+    renderGeminiAttachPreview(widgetId);
+  }
+  mergeChat(next);
+}
+export function clearGeminiDrafts(widgetId) {
+  _gemStreamAbort.get(widgetId)?.abort();
+  _gemStreamAbort.delete(widgetId);
+  _stopGeminiReveal(widgetId);
+  if (_gemFilePickWidgetId === widgetId) _gemFilePickWidgetId = null;
+  _gemPendingAttach.delete(widgetId);
+  chatDrafts.delete(widgetId);
+}
+
 async function selectGeminiChat(widgetId, chatId) {
   if (_gemStreamAbort.has(widgetId)) { showToast('응답을 중지한 후 대화를 바꿔 주세요.'); return; }
   document.getElementById('gemSidebar_' + widgetId)?.parentElement.classList.remove('show-history');
   if (!sessionState._widgetGridState) return;
-  mergeChat(setActiveGeminiChat(sessionState._widgetGridState, widgetId, chatId));
+  activateChat(widgetId,setActiveGeminiChat(sessionState._widgetGridState, widgetId, chatId));
   renderGeminiChatList(widgetId);
   renderGeminiMessages(widgetId);
   await saveState(sessionState._widgetGridState);
@@ -285,7 +311,7 @@ async function newGeminiChat(widgetId) {
   if (_gemStreamAbort.has(widgetId)) return;
   document.getElementById('gemSidebar_' + widgetId)?.parentElement.classList.remove('show-history');
   if (!sessionState._widgetGridState) return;
-  mergeChat(createGeminiChat(sessionState._widgetGridState, widgetId));
+  activateChat(widgetId,createGeminiChat(sessionState._widgetGridState, widgetId));
   renderGeminiChatList(widgetId);
   renderGeminiMessages(widgetId);
   _setGeminiStreaming(widgetId, false);
@@ -330,7 +356,7 @@ function _ensureGemFileInput() {
 async function _processAttachmentBytes(u8, fileName) {
   const lower = fileName.toLowerCase();
   if (lower.endsWith('.hwp') || lower.endsWith('.hwpx')) {
-    return { error: 'HWP/HWPX는 지원 예정입니다' };
+    return { error: 'HWP/HWPX는 AI 업무비서의 공문 분석에서 추가하세요.' };
   }
   const size = u8.byteLength;
   if (size > LARGE_FILE_BYTES) return { error:'무료 등급용 첨부는 파일당 10MB까지 가능합니다.' };
@@ -347,7 +373,7 @@ async function _processAttachmentBytes(u8, fileName) {
     const res = await extractXlsxText(u8.buffer);
     if (res.error) return res;
     return {
-      name: fileName, mime: 'text/plain', kind: 'xlsx',
+      name: fileName, mime: 'text/plain', kind: 'xlsx', sheetCount:res.sheetCount,
       parts: [{ text: `[첨부: ${fileName}]\n${res.text}` }],
     };
   }
@@ -389,6 +415,7 @@ async function _processAttachmentFile(filePath, fileName) {
 }
 
 async function _processAttachmentBlob(file, widgetId) {
+  const target = activeChatTarget(widgetId);
   try {
     const u8 = new Uint8Array(await file.arrayBuffer());
     const processed = await _processAttachmentBytes(u8, file.name || 'file');
@@ -396,7 +423,7 @@ async function _processAttachmentBlob(file, widgetId) {
       showToast(`📎 ${processed.error}`);
       return;
     }
-    _pushGeminiAttachment(widgetId, processed);
+    if (isCurrentChat(widgetId,target)) _pushGeminiAttachment(widgetId, processed);
   } catch (e) {
     showToast(`📎 첨부 실패: ${e?.message || '오류'}`);
   }
@@ -411,7 +438,20 @@ function _pushGeminiAttachment(widgetId, processed) {
   renderGeminiAttachPreview(widgetId);
 }
 
+function activeChatTarget(widgetId) {
+  const widget = sessionState._widgetGridState?.widgets.find(w => w.id === widgetId);
+  if (!widget) return null;
+  if (!chatDrafts.has(widgetId)) chatDrafts.set(widgetId,new Map());
+  return {id:widget.config?.activeChatId, drafts:chatDrafts.get(widgetId)};
+}
+
+function isCurrentChat(widgetId,target) {
+  const current = activeChatTarget(widgetId);
+  return !!current && current.drafts === target?.drafts && current.id === target.id;
+}
+
 async function pickGeminiAttachment(widgetId) {
+  const target = activeChatTarget(widgetId);
   if (!window.__TAURI__) {
     _gemFilePickWidgetId = widgetId;
     _ensureGemFileInput().click();
@@ -435,8 +475,9 @@ async function pickGeminiAttachment(widgetId) {
       showToast(`📎 ${processed.error}`);
       return;
     }
-    _pushGeminiAttachment(widgetId, processed);
+    if (isCurrentChat(widgetId,target)) _pushGeminiAttachment(widgetId, processed);
   } catch (e) {
+    if (!isCurrentChat(widgetId,target)) return;
     console.warn('[Gemini] dialog pick failed, using file input fallback:', e);
     _gemFilePickWidgetId = widgetId;
     _ensureGemFileInput().click();
@@ -459,6 +500,14 @@ async function sendGeminiMessage(widgetId) {
   const text = input?.value?.trim() || '';
   const pending = _gemPendingAttach.get(widgetId) || [];
   if (!text && !pending.length) return;
+  const model = modelInfo(widget.config?.model).id;
+  if (!usageFor(model).remaining) {showToast('앱에서 집계한 한도를 소진했습니다. AI Studio에서 사용량을 확인하세요.');return;}
+  const prior = getGeminiChat(sessionState._widgetGridState,widget.config?.activeChatId);
+  const parts = [...(prior?.messages||[]).filter(m=>['user','model'].includes(m.role)).slice(-10),...pending];
+  if ([text,...parts.flatMap(m=>[m.name,m.text,...(m.parts||[]).map(p=>p.text)])].some(t=>t && sensitive(t))) {
+    showToast('대화나 첨부에 개인정보 또는 내부 자료로 보이는 문구가 있습니다. 내용을 확인하거나 새 대화를 시작하세요.');
+    return;
+  }
 
   let chatId = widget.config?.activeChatId;
   if (!chatId) {
@@ -478,7 +527,6 @@ async function sendGeminiMessage(widgetId) {
   renderGeminiChatList(widgetId);
 
   const chat = getGeminiChat(previewState, chatId);
-  const model = DEFAULT_GEMINI_MODEL;
   const messages = (chat?.messages || []).filter((m) => m.role === 'user' || m.role === 'model');
 
   _setGeminiStreaming(widgetId, true);
@@ -498,6 +546,7 @@ async function sendGeminiMessage(widgetId) {
     result = abort.signal.aborted ? {aborted:true} : {error:'응답이 끊겼어요. 연결을 확인하세요.'};
   }
 
+  if (_gemStreamAbort.get(widgetId) !== abort) return;
   _gemStreamAbort.delete(widgetId);
   _setGeminiStreaming(widgetId, false);
   if (streamEl) streamEl.textContent = '';
@@ -516,7 +565,7 @@ async function sendGeminiMessage(widgetId) {
   mergeChat(appendGeminiMessage(sessionState._widgetGridState, chatId, userMsg));
 
   mergeChat(appendGeminiMessage(sessionState._widgetGridState, chatId, {
-    role: 'model', text: result.text || '(응답 없음)',
+    role: 'model', model, text: result.text || '(응답 없음)',
   }));
   if (messages.length === 1) {
     const title = (text || pending[0]?.name || '새 대화').replace(/\s+/g,' ').slice(0,30);
@@ -534,7 +583,7 @@ export function bindGeminiWidget(widget) {
   const attachBtn = document.getElementById(`gemAttachBtn_${sid}`);
   const input = document.getElementById(`gemInput_${sid}`);
   const badge = document.getElementById(`gemModelBadge_${sid}`);
-  if (badge) badge.textContent = '3.5 Flash-Lite';
+  if (badge) badge.textContent = badgeLabel(widget);
   if (newBtn) newBtn.onclick = (e) => { e.stopPropagation(); void newGeminiChat(sid); };
   if (sendBtn) sendBtn.onclick = (e) => {
     e.stopPropagation();

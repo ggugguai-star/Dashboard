@@ -49,17 +49,15 @@ export async function fetchCached(cache, key, ttlMs, fetcher) {
     return cache.inflight.get(key);
   }
 
-  const promise = (async () => {
-    try {
-      const value = await fetcher();
-      if (value && !value.error) {
-        cache.entries.set(key, { value, expiresAt: Date.now() + ttl });
-      }
-      return value;
-    } finally {
-      cache.inflight.delete(key);
+  const promise = Promise.resolve().then(fetcher).then(value => {
+    // 무효화 이전에 시작한 요청의 응답이 최신 캐시를 덮어쓰지 않게 한다.
+    if (cache.inflight.get(key) === promise && value && !value.error) {
+      cache.entries.set(key, { value, expiresAt: Date.now() + ttl });
     }
-  })();
+    return value;
+  }).finally(() => {
+    if (cache.inflight.get(key) === promise) cache.inflight.delete(key);
+  });
 
   cache.inflight.set(key, promise);
   return promise;

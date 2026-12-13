@@ -64,7 +64,7 @@ export async function populateWsfCalendarList(widget) {
   const res = await dashboardActions.fetchCalendarListCached();
   listEl.innerHTML = '';
   if (res.error) {
-    listEl.innerHTML = `<div class="wsf-cal-hint">오류: ${res.error}</div>`;
+    listEl.textContent = '오류 ' + res.error;
     return;
   }
   const cals = res.calendars || [];
@@ -130,13 +130,13 @@ export async function fetchWidgetCalendarEvents(widget, timeMin, timeMax) {
   for (const calId of ids) {
     if (cache !== _gcalCache) return null;
     const result = await fetchCalendarEventsCached(calId, timeMin, timeMax);
-    if (result.error) continue;
+    if (result.error) return {error: result.error};
     stickerScopes.set(calId, await calendarStickerScope(calId, listRes.calendars));
     for (const ev of result.events || []) {
       merged.push({ ...ev, _calendarId: calId });
     }
   }
-  return cache === _gcalCache ? { events: merged, colorMap, stickerScopes } : null;
+  return cache === _gcalCache ? { events: merged, colorMap, stickerScopes, listError: listRes.error } : null;
 }
 
 export function setActiveCalendarWidget(widgetId) {

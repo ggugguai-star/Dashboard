@@ -1,4 +1,5 @@
 import { extractPlan } from './planner.js';
+import { bindModelControl } from './gemini-controls.js';
 
 export function icon(name) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -63,8 +64,19 @@ export function bindDesktop(actions) {
   const submit = el('planSubmit');
   const status = el('planStatus');
   const drafts = el('drafts');
+  const model = el('planModel');
+  const pref = 'gemini.plan.model';
+  model.onchange = () => {
+    localStorage.setItem(pref,model.value);
+    drafts.replaceChildren();
+    status.textContent = '';
+  };
   let controller;
   el('quickPlan').onclick = () => {
+    const saved=localStorage.getItem(pref);
+    bindModelControl(model,saved || actions.model(),el('planQuota'),true);
+    if(saved && saved!==model.value) localStorage.setItem(pref,model.value);
+    model.disabled = false;
     plan.showModal();
     const active = Boolean(actions.key());
     submit.textContent = active ? '초안 만들기' : 'Gemini 키 설정';
@@ -81,10 +93,12 @@ export function bindDesktop(actions) {
     submit.textContent = '중지';
     drafts.replaceChildren();
     el('planText').readOnly = true;
+    model.disabled = true;
     status.textContent = '메모를 정리하고 있어요…';
-    const result = await extractPlan({apiKey:actions.key(), text:el('planText').value, signal:run.signal});
+    const result = await extractPlan({apiKey:actions.key(), model:model.value, text:el('planText').value, signal:run.signal});
     if (controller !== run) return;
     el('planText').readOnly = false;
+    model.disabled = false;
     controller = null;
     submit.textContent = '초안 만들기';
     status.textContent = result.error || (result.aborted ? '요청을 중지했어요.' : result.items.length ?

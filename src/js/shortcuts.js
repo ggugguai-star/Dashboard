@@ -7,7 +7,7 @@ import { hexRgba, showToast } from "./ui-utils.js";
 import { saveCategoryDetails, saveLegacyAppData } from "./account.js";
 import { findCatAtDropPoint, findGoogleFileDropTarget, installItemRowInteractions } from "./shortcut-drag.js";
 import { refreshCategoryUi } from "./widget-mount.js";
-import { normalizeIconMarker, renderIcon } from "./widget-icons.js";
+import { assistantButton, normalizeIconMarker, renderIcon } from "./widget-icons.js";
 import { statPath } from "./native-services.js";
 
 /* Drive 브라우저 탐색 상태 (에피머럴 — localStorage 미저장) */
@@ -318,6 +318,11 @@ let _tauriFileDropReady = false;
 
 async function handleTauriDragDropPayload(payload) {
   if (!payload?.type) return;
+  if (document.getElementById('assistant')?.open) {
+    clearFileDropHover();
+    if (payload.type === 'drop') await dashboardActions.assistantDrop?.(payload.paths || []);
+    return;
+  }
 
   if (payload.type === 'leave') {
     clearFileDropHover();
@@ -434,7 +439,7 @@ export function buildCatPanels(){
     gear.onclick=(e)=>{ e.stopPropagation(); dashboardActions.openCatEditPopup(e, sessionState.CATS.indexOf(cat)); };
     icon.onclick=(e)=>{ e.stopPropagation(); dashboardActions.openCatEditPopup(e, sessionState.CATS.indexOf(cat)); };
     const actions=document.createElement('div'); actions.className='cp-actions';
-    actions.appendChild(gear);
+    actions.append(assistantButton(cat._widgetId,'files'),gear);
     head.appendChild(icon); head.appendChild(meta); head.appendChild(actions);
 
     // ── 아이템 목록 (드래그 리오더 지원) ──

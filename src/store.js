@@ -65,6 +65,7 @@ const WIDGET_TITLES = {
 };
 
 import { DEFAULT_GEMINI_MODEL } from './gemini.js';
+import { modelInfo } from './js/gemini-usage.js';
 export { DEFAULT_GEMINI_MODEL };
 
 function stateWidgetsToLayout(widgets) {
@@ -147,6 +148,7 @@ export function createEmptyState() {
     memos: {},
     settings: {
       scale: 100,
+      windowTransparency: 0,
       setupDone: false,
       calAlarms: {},
       gtasksLastSync: null,
@@ -486,8 +488,28 @@ export function normalizeWidgetLayout(state, { force = false } = {}) {
   return next;
 }
 
+function hydrateGeminiState(state) {
+  const next = hydrateGeminiApiKey(state);
+  // Only the active selection changes. Keep the original model on historical messages.
+  for (const widget of Array.isArray(next.widgets) ? next.widgets : []) {
+    if (widget?.type === 'gemini' && widget.config?.model !== undefined) {
+      widget.config.model = modelInfo(widget.config.model).id;
+    }
+  }
+  return next;
+}
+
+function normalizeDisplaySettings(state) {
+  if (!state.settings || typeof state.settings !== 'object' || Array.isArray(state.settings)) {
+    state.settings = createEmptyState().settings;
+  }
+  const value = state.settings.windowTransparency;
+  if (!Number.isInteger(value) || value < 0 || value > 70) state.settings.windowTransparency = 0;
+}
+
 function ensureWidgetStateSeeded(state) {
-  let next = hydrateGeminiApiKey(state ?? createEmptyState());
+  let next = hydrateGeminiState(state ?? createEmptyState());
+  normalizeDisplaySettings(next);
   if (!Array.isArray(next.widgets) || next.widgets.length === 0) {
     next = seedDefaultWidgets(next);
   }
@@ -810,6 +832,9 @@ export function updateWidgetSource(state, widgetId, patch) {
     if (patch.icon !== undefined) updated.icon = patch.icon;
     if (patch.config !== undefined) {
       updated.config = { ...(w.config || {}), ...patch.config };
+      if (w.type === 'gemini' && updated.config.model !== undefined) {
+        updated.config.model = modelInfo(updated.config.model).id;
+      }
     }
     if (patch.text !== undefined) updated.text = patch.text;
     return updated;
@@ -852,7 +877,7 @@ export function createGeminiChat(state, widgetId) {
   const next = cloneState(state);
   if (!Array.isArray(next.geminiChats)) next.geminiChats = [];
   const widget = next.widgets.find((w) => w.id === widgetId);
-  const model = DEFAULT_GEMINI_MODEL;
+  const model = modelInfo(widget?.config?.model).id;
   const now = new Date().toISOString();
   const chat = {
     id: generateChatId(),
@@ -954,14 +979,12 @@ export function normalizeImportedState(parsed) {
   if (!Array.isArray(next.geminiChats)) next.geminiChats = [];
   if (!next.secrets || typeof next.secrets !== 'object') next.secrets = {};
   if (!next.memos || typeof next.memos !== 'object') next.memos = {};
-  if (!next.settings || typeof next.settings !== 'object') {
-    next.settings = createEmptyState().settings;
-  }
+  normalizeDisplaySettings(next);
   if (!next.grid || typeof next.grid !== 'object') {
     next.grid = { cols: GRID_COLS };
   }
   if (typeof next.schema !== 'number') next.schema = SCHEMA_VERSION;
-  return hydrateGeminiApiKey(next);
+  return hydrateGeminiState(next);
 }
 
 /** 가져오기 = 전체 replace (부분 병합 없음) */

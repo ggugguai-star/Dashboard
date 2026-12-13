@@ -2,13 +2,18 @@
  * gemini.js — Gemini API (순수 fetch·SSE·첨부 전처리)
  */
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
-export const GEMINI_MODELS = [{ id: DEFAULT_GEMINI_MODEL, label:'Gemini 3.5 Flash-Lite · 무료 등급 지원' }];
+import { accountForResponse, DEFAULT_GEMINI_MODEL, modelInfo } from './js/gemini-usage.js';
+export { DEFAULT_GEMINI_MODEL, GEMINI_MODELS } from './js/gemini-usage.js';
 export const LARGE_FILE_BYTES = 10 * 1024 * 1024;
 
-// Accept legacy saved model IDs, but only send to the free-tier supported model.
+export function generationConfig(model, options) {
+  return model === 'gemini-4-hydrogen'
+    ? {...options, thinkingConfig:{thinkingLevel:'LOW'}} : options;
+}
+
+// Keep older saved configurations compatible without allowing arbitrary endpoints.
 export function buildGenerateUrl(model, stream) {
-  const m = GEMINI_MODELS.find(item => item.id === model)?.id || DEFAULT_GEMINI_MODEL;
+  const m = modelInfo(model).id;
   const action = stream ? 'streamGenerateContent?alt=sse' : 'generateContent';
   return 'https://generativelanguage.googleapis.com/v1beta/models/' + m + ':' + action;
 }
@@ -27,7 +32,7 @@ export function normalizeGeminiError(status, bodyText = '') {
   }
   if (status === 429) {
     return {
-      error: '사용 한도에 도달했어요. AI Studio 한도를 확인하고 나중에 다시 시도하세요.',
+      error: '요청 한도에 도달했어요. AI Studio에서 분당·일일 한도를 확인하거나 다른 무료 모델을 선택하세요.',
       code: status,
     };
   }
@@ -98,20 +103,21 @@ export function extractTextFromSseChunk(chunk) {
  * @param {{ apiKey:string, model?:string, messages:object[], attachmentParts?:object[], onChunk?:(t:string)=>void, signal?:AbortSignal }} opts
  */
 export async function streamGenerateContent({
-  apiKey, model, messages, attachmentParts = [], onChunk, signal,
+  apiKey, model = DEFAULT_GEMINI_MODEL, messages, attachmentParts = [], onChunk, signal,
 }) {
+  if (modelInfo(model).id !== model) return { error: '지원하는 Gemini 모델을 선택하세요.' };
   if (!apiKey) return { error: 'API 키가 설정되지 않았습니다' };
   const recent = messages.slice(-11);
   if (recent[0]?.role === 'model') recent.shift();
   const contents = buildContentsFromMessages(recent, attachmentParts);
   if (!contents.length) return { error: '메시지가 비어 있습니다' };
-  const url = buildGenerateUrl(model || DEFAULT_GEMINI_MODEL, true);
+  const url = buildGenerateUrl(model, true);
   let res;
   try {
     res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key':apiKey },
-      body: JSON.stringify({ contents, generationConfig:{maxOutputTokens:4096} }),
+      body: JSON.stringify({ contents, generationConfig:generationConfig(model,{maxOutputTokens:4096}) }),
       signal,
     });
   } catch (e) {
@@ -120,14 +126,26 @@ export async function streamGenerateContent({
   }
   if (!res.ok) {
     const text = await res.text().catch(() => '');
+    accountForResponse(model,res.status,text);
     return normalizeGeminiError(res.status, text);
   }
+  accountForResponse(model,res.status);
   const reader = res.body?.getReader();
   if (!reader) return { error: '스트림을 읽을 수 없습니다' };
   const decoder = new TextDecoder();
   let full = '';
   let buffer = '';
+  let stopped = false, interrupted = false;
   const flushSseText = (chunk) => {
+    if (!chunk.startsWith('data:')) return;
+    const payload = chunk.slice(5).trim();
+    if (payload === '[DONE]') return;
+    try {
+      const event = JSON.parse(payload);
+      const reason = event.candidates?.[0]?.finishReason;
+      if (event.error || event.promptFeedback?.blockReason || (reason && reason !== 'STOP')) interrupted = true;
+      if (reason === 'STOP') stopped = true;
+    } catch { interrupted = true; }
     const delta = extractTextFromSseChunk(chunk);
     if (!delta) return;
     full += delta;
@@ -146,13 +164,10 @@ export async function streamGenerateContent({
       if (line.trim()) flushSseText(line);
     }
 
-    const parts = buffer.split('\n\n');
-    if (parts.length > 1) {
-      buffer = parts.pop() || '';
-      for (const block of parts) flushSseText(block);
-    }
   }
+  buffer += decoder.decode();
   if (buffer.trim()) flushSseText(buffer);
+  if (interrupted || (full.trim() && !stopped)) return {error:'답변이 끝까지 도착하지 않아 저장하지 않았어요. 입력과 첨부를 확인한 뒤 다시 시도하세요.'};
   return full.trim() ? { text: full } : { error: '응답이 비어 있어요. 내용을 확인해 주세요.' };
 }
 
@@ -173,10 +188,13 @@ export async function extractXlsxText(arrayBuffer) {
   try {
     const XLSX = await import('./vendor/xlsx.mjs');
     const wb = XLSX.read(arrayBuffer, { type: 'array' });
-    const name = wb.SheetNames?.[0];
-    if (!name) return { text: '' };
-    const sheet = wb.Sheets[name];
-    return { text: XLSX.utils.sheet_to_csv(sheet) };
+    const visible = wb.SheetNames.filter((_,i)=>!wb.Workbook?.Sheets?.[i]?.Hidden);
+    if (!visible.length) return {error:'표시할 수 있는 시트가 없어요.'};
+    const sheets = visible.map(name => {
+      const csv = XLSX.utils.sheet_to_csv(wb.Sheets[name]);
+      return visible.length === 1 ? csv : '[' + name + ']\n' + csv;
+    });
+    return {text:sheets.join('\n\n'),sheetCount:visible.length};
   } catch (e) {
     return { error: e?.message || 'XLSX 추출 실패' };
   }

@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="./css/panel-fit.css">
 <link rel="stylesheet" href="./css/card-fit.css">
 <link rel="stylesheet" href="./css/motion.css">
+<link rel="stylesheet" href="./css/assistant.css">
 </head>
 <body>
 
@@ -29,13 +30,12 @@
   });
 </script>
 
-<div class="bg-wrap"></div>
-
 <!-- 스케일 힌트 -->
 <div class="scale-hint" id="scaleHint" style="display:none"></div>
 
 <!-- 실제 2560×1600 캔버스 -->
 <div class="screen-wrap" id="screenWrap">
+  <div class="bg-wrap"></div>
 
   <!-- ══ SETUP OVERLAY ══ -->
   <div class="setup-overlay hidden" id="setupOverlay">
@@ -204,7 +204,8 @@
       </div>
       <div class="dash-tools">
         <button id="quickFind" type="button" title="바로가기 및 위젯 찾기 (Ctrl+K)" aria-label="바로가기 및 위젯 찾기 (Ctrl+K)"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#search"/></svg><span>찾기</span><kbd>Ctrl K</kbd></button>
-        <button id="quickPlan" type="button" title="메모에서 일정과 할 일 정리" aria-label="메모에서 일정과 할 일 정리"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#sparkles"/></svg><span>AI 일정 정리</span></button>
+        <button id="quickAssistant" type="button" title="AI 업무비서 (Ctrl+J)" aria-label="AI 업무비서 (Ctrl+J)" class="tactile"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#sparkles"/></svg><span>AI 업무비서</span></button>
+        <button id="quickPlan" type="button" title="메모에서 일정과 할 일 정리" aria-label="메모에서 일정과 할 일 정리"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#calendar-plus"/></svg><span>AI 일정 정리</span></button>
         <button id="quickAdd" type="button" title="위젯 추가" aria-label="위젯 추가"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#plus"/></svg><span>위젯</span></button>
         <button id="quickSettings" type="button" title="설정" aria-label="설정"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#settings-2"/></svg></button>
       </div>
@@ -465,35 +466,44 @@
       <div class="sp-tab-pane sp-pane-active" id="sppane-display">
 
         <div class="sp-section">
-          <div class="sp-sec-title">창 크기</div>
+          <div class="sp-sec-title">창 크기<span id="currentSize"></span></div>
           <div class="window-presets">
             <button type="button" data-size="520,720"><b>작게</b><small>한 열로 보기</small></button>
             <button type="button" data-size="840,740"><b>나란히</b><small>두 열로 보기</small></button>
             <button type="button" data-size="1280,800"><b>넓게</b><small>자유 배치</small></button>
             <button type="button" data-size="full"><b>최대화</b><small>화면 채우기</small></button>
           </div>
-          <p id="currentSize" class="privacy-note"></p>
-          <p class="privacy-note">누르면 바로 변경돼요. 가장자리를 끌어 조절해도 크기와 위치를 기억합니다. 창 너비가 950px 이상이면 위젯 위치와 크기도 조절할 수 있어요.</p>
+          <p class="privacy-note">창 크기는 바로 바뀌고 위치도 기억해요. 너비 950px부터 위젯을 자유롭게 배치할 수 있어요.</p>
         </div>
 
         <div class="sp-section">
-          <div class="sp-sec-title">화면 배율</div>
+          <label class="sp-sec-title" for="spScaleSlider">화면 배율</label>
           <div class="sp-scale-row">
-            <div style="flex:1">
-              <input type="range" class="scale-slider" id="spScaleSlider"
-                min="70" max="150" value="100" step="5"
-                oninput="spScaleInput(this.value)" style="width:100%">
-            </div>
+            <input type="range" class="scale-slider" id="spScaleSlider"
+              min="70" max="150" value="100" step="5" oninput="spScaleInput(this.value)">
             <div class="sp-scale-badge" id="spScaleVal">100%</div>
           </div>
           <div class="sp-scale-presets">
-            <div class="sp-preset-btn" onclick="spScalePreset(80)">80%</div>
-            <div class="sp-preset-btn" onclick="spScalePreset(85)">85%</div>
-            <div class="sp-preset-btn" onclick="spScalePreset(90)">90%</div>
-            <div class="sp-preset-btn sel" onclick="spScalePreset(100)">100% 기본</div>
-            <div class="sp-preset-btn" onclick="spScalePreset(110)">110%</div>
-            <div class="sp-preset-btn" onclick="spScalePreset(120)">120%</div>
-            <div class="sp-preset-btn" onclick="spScalePreset(130)">130%</div>
+            <button type="button" class="sp-preset-btn" onclick="spScalePreset(80)">80%</button>
+            <button type="button" class="sp-preset-btn" onclick="spScalePreset(85)">85%</button>
+            <button type="button" class="sp-preset-btn" onclick="spScalePreset(90)">90%</button>
+            <button type="button" class="sp-preset-btn sel" onclick="spScalePreset(100)">100% 기본</button>
+            <button type="button" class="sp-preset-btn" onclick="spScalePreset(110)">110%</button>
+            <button type="button" class="sp-preset-btn" onclick="spScalePreset(120)">120%</button>
+            <button type="button" class="sp-preset-btn" onclick="spScalePreset(130)">130%</button>
+          </div>
+        </div>
+
+        <div class="sp-section">
+          <label for="spTransparencySlider" class="sp-sec-title">창 투명도</label>
+          <div class="sp-scale-row">
+            <input type="range" class="scale-slider" id="spTransparencySlider"
+              min="0" max="70" step="1" value="0" aria-describedby="spTransparencyHint">
+            <output class="sp-scale-badge" id="spTransparencyVal" for="spTransparencySlider">0%</output>
+          </div>
+          <div class="sp-transparency-help">
+            <span class="privacy-note" id="spTransparencyHint">오른쪽으로 밀면 뒤에 있는 창이 비쳐요. 적용하면 이 값을 기억해요.</span>
+            <button type="button" class="tactile" id="spTransparencyReset">기본값 0%</button>
           </div>
         </div>
 
@@ -547,7 +557,7 @@
         <div class="sp-section">
           <div class="sp-sec-title">Google Drive 폴더 ID</div>
           <div class="sp-field">
-            <label class="sp-field-label">📅 Weekly Plan 폴더</label>
+            <label class="sp-field-label" for="spWeeklyId">📅 Weekly Plan 폴더</label>
             <input class="sp-inp" id="spWeeklyId" type="text"
               placeholder="Drive 폴더 주소 또는 ID">
             <p class="sp-inp-hint">
@@ -740,8 +750,18 @@
       <label for="wsfGeminiKey">API 키</label>
       <input type="password" id="wsfGeminiKey" maxlength="120" placeholder="AI Studio API 키" autocomplete="off">
       <button type="button" class="widget-edit-btn" id="wsfGeminiKeyGuide" style="margin-top:8px;width:100%">무료 키 발급 방법</button>
-      <label for="wsfGeminiModel" style="margin-top:8px">모델</label>
-      <select id="wsfGeminiModel"></select>
+      <div class="model-line"><label for="wsfGeminiModel">무료 대화 모델</label>
+        <button type="button" id="wsfGeminiLimit" class="model-link">AI Studio 한도 확인 ↗</button></div>
+      <select id="wsfGeminiModel" aria-describedby="wsfGeminiQuota"></select>
+      <div class="gem-quota" id="wsfGeminiQuota" role="status">
+        <strong></strong><span></span><progress aria-label="오늘 남은 예상 요청 횟수"></progress><small></small>
+      </div>
+      <details class="gem-adjust">
+        <summary>프로젝트 사용량에 맞추기</summary>
+        <p>이 앱에서 집계한 추정치입니다. 같은 프로젝트의 다른 키와 기기도 한도를 공유해요. AI Studio에서 오늘 사용한 총횟수를 확인해 입력하면 바로 반영됩니다.</p>
+        <div><label for="wsfUsed">오늘 사용 횟수</label><input id="wsfUsed" type="number" min="0" step="1" required>
+        <button type="button" id="wsfAdjust" class="widget-edit-btn">적용</button></div>
+      </details>
       <p class="privacy-note">결제 미연결 무료 등급 프로젝트의 키만 사용하세요. 앱에서 과금 여부를 확인할 수 없습니다. 새 키는 Windows 자격 증명 관리자에 저장됩니다. 무료 등급 입력이 Google 제품 개선에 쓰일 수 있으니 민감한 자료는 보내지 마세요.</p>
       <button type="button" class="widget-edit-btn" id="wsfGeminiKeyClear" style="margin-top:8px;width:100%">API 키 초기화</button>
     </div>
@@ -1033,9 +1053,76 @@
   <div class="search-row"><svg class="ui-ico"><use href="./ui-icons.svg#search"/></svg><input id="query" autofocus placeholder="바로가기, 할 일, 위젯 찾기" aria-label="찾을 이름"><button data-close>Esc</button></div>
   <div id="matches"></div>
 </dialog>
+<dialog class="desk-dialog" id="assistant" aria-labelledby="asTitle">
+  <header class="as-head">
+    <h2 id="asTitle"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#sparkles"/></svg>AI 업무비서</h2>
+    <div class="as-command"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#search"/></svg>
+      <input id="asCommand" autocomplete="off" maxlength="500" aria-label="업무 명령" placeholder="이번 주에 제출할 일 찾아줘" autofocus>
+      <button type="button" id="asRoute" title="알맞은 기능 열기" aria-label="알맞은 기능 열기"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#arrow-up-right"/></svg></button>
+    </div>
+    <button type="button" id="asClose" aria-label="업무비서 닫기"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#x"/></svg></button>
+  </header>
+  <section class="as-body">
+    <nav id="asTools" aria-label="업무 도구"></nav>
+    <section class="as-main" id="asMain">
+      <select id="asPicker" aria-label="업무 도구 선택"></select>
+      <div class="as-title"><h3 id="asTask"></h3><button id="asPin" type="button">브리핑 고정</button></div>
+      <p id="asHint"></p>
+      <fieldset id="asFields">
+        <div class="as-config">
+          <label>처리 방법<select id="asEngine"><option value="basic">기본 도구 · AI 끔</option><option value="google">Google AI · 무료 등급</option></select></label>
+          <label id="asModelBox" hidden>사용 모델<select id="asModel"></select></label>
+          <label id="asToneBox">작성 방식<select id="asTone"><option>간결하게</option><option>자세히</option><option>공문체</option><option>학부모 안내용</option><option>동료 메신저용</option><option>학생 안내용</option></select></label>
+        </div>
+        <div id="asCloud" hidden><div class="as-between"><span id="asQuota"></span><button id="asLimits" type="button">AI Studio 한도 ↗</button></div>
+          <button id="asSetup" type="button" hidden>Gemini 키 설정</button>
+        </div>
+        <div id="asSources" hidden><label><input type="checkbox" id="asInclude"> <span id="asCount"></span></label>
+          <button id="asCounts" type="button" hidden>건수만 넣기</button>
+          <button id="asView" type="button" aria-expanded="false">자료 선택</button>
+          <div id="asRows" hidden></div>
+        </div>
+        <div class="as-editor" id="asDrop">
+          <textarea id="asInput" aria-label="요청과 원문" maxlength="60000" rows="3"></textarea>
+          <textarea id="asOther" aria-label="변경 문서" maxlength="60000" rows="3" hidden placeholder="변경 문서를 입력하세요."></textarea>
+          <div id="asFiles"></div>
+          <div class="as-between"><button type="button" id="asAttach"><svg class="ui-ico" aria-hidden="true"><use href="./ui-icons.svg#paperclip"/></svg>파일 추가</button>
+            <span id="asFileHint">파일 놓기 · 캡처 붙여넣기</span>
+            <input id="asUpload" type="file" multiple hidden accept=".hwp,.hwpx,.pdf,.docx,.xlsx,.xls,.csv,.tsv,.txt,.md,.png,.jpg,.jpeg,.webp">
+          </div>
+        </div>
+        <div id="asConsent" hidden>
+          <div id="asBlock" role="status"></div>
+          <details id="asPreview"><summary>Google에 보낼 내용 확인</summary><pre id="asPayload"></pre><div id="asImages"></div></details>
+          <label><input id="asPublic" type="checkbox"> 공개 자료이며 이번 요청을 Google에 보내는 데 동의합니다.</label>
+          <p>무료 등급 입력은 제품 개선에 쓰일 수 있습니다. 개인정보와 내부 자료를 제외하세요. 이미지 속 정보는 직접 확인하세요.</p>
+        </div>
+      </fieldset>
+      <div class="as-run"><span id="asMode"></span><button type="button" id="asClear">비우기</button><button class="primary" type="button" id="asRun">정리하기</button></div>
+      <div id="asStatus" role="status" aria-live="polite"></div>
+      <article id="asResult" hidden>
+        <div class="as-between"><h4 id="asLabel">검토</h4><button type="button" id="asCopy">복사</button></div>
+        <textarea id="asAnswer" aria-label="결과 검토 및 수정" rows="7"></textarea>
+        <div id="asLinks"></div>
+        <div class="as-actions">
+          <button type="button" id="asNote">메모로 저장</button>
+          <button type="button" id="asTaskAdd">할 일 검토</button>
+          <button type="button" id="asEvent">일정 검토</button>
+          <button type="button" id="asWrite">안내문 작성</button>
+          <button type="button" id="asTimer" hidden>집중 시작</button>
+        </div>
+      </article>
+    </section>
+  </section>
+</dialog>
 <dialog class="desk-dialog" id="planner" aria-labelledby="planTitle">
   <div class="desk-heading"><svg class="ui-ico"><use href="./ui-icons.svg#sparkles"/></svg><h2 id="planTitle">AI 일정 정리</h2><button data-close aria-label="닫기">✕</button></div>
   <p>메모에서 일정과 할 일을 찾아요. 초안을 열어 직접 저장할 수 있어요.</p>
+  <div class="model-line"><label for="planModel">무료 일정 모델</label>
+    <select id="planModel" aria-describedby="planQuota"></select></div>
+  <div class="gem-quota" id="planQuota" role="status">
+    <strong></strong><span></span><progress aria-label="오늘 남은 예상 요청 횟수"></progress><small></small>
+  </div>
   <textarea id="planText" autofocus maxlength="4000" aria-label="정리할 메모" placeholder="예) 다음 주 화요일 오후 2시 회의실에서 팀 미팅. 월요일까지 자료 준비하기."></textarea>
   <p class="privacy-note">입력한 메모와 오늘 날짜만 Gemini에 1회 전송해요. 무료 등급 자료는 Google 제품 개선에 사용될 수 있어요. 개인·학교·회사 정보는 넣지 마세요.</p>
   <div class="desk-actions"><button id="planLimit">AI Studio 한도 확인 ↗</button><button id="planSubmit" class="primary">초안 만들기</button></div>

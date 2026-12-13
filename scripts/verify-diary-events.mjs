@@ -172,6 +172,8 @@ export async function verifyDiaryEvents(page) {
     await keepRange(allDay);
     const timed=await setRange(false);
     await row.click();
+    assert.match(await page.textContent('#eventHeading'),/America\/Lima/);
+    assert.equal(await page.inputValue('#evdStartTime'),'09:00');
     await page.fill('#evdLocation','');
     await page.fill('#evdDesc','');
     await click('#evdSaveBtn');
@@ -198,6 +200,11 @@ export async function verifyDiaryEvents(page) {
     };
     assert.deepEqual(await patch(5),overnight);
     await keepRange({...sameDay,...overnight});
+    // UTC-05:00의 23:30은 한국 시각으로 다음 날 13:30이다. 계정별 스티커와
+    // 알림 검증도 정확히 그 날짜의 행에서 수행한다.
+    await calendar.locator('.cday.sel').press('ArrowRight');
+    await calendar.locator(`.cday.sel[aria-label="${nextDay} · 일정 1개"]`).waitFor();
+    assert.equal(await row.locator('.cev-time').textContent(),'13:30');
 
     for (const account of ['b@example.invalid','a@example.invalid']) {
       await page.evaluate(async account=>{

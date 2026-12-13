@@ -7,8 +7,12 @@ Windows x64, WebView2, Visual Studio Build Tools의 C++ 데스크톱 개발 도�
 ```powershell
 npm ci --ignore-scripts --no-audit --no-fund
 New-Item -ItemType Directory -Force src/vendor | Out-Null
-Copy-Item node_modules/mammoth/mammoth.browser.min.js,node_modules/xlsx/xlsx.mjs -Destination src/vendor
-foreach ($reader in @("mammoth","xlsx")) {
+Copy-Item node_modules/mammoth/mammoth.browser.min.js,node_modules/xlsx/xlsx.mjs,node_modules/pdfjs-dist/legacy/build/pdf.min.mjs,node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs -Destination src/vendor
+foreach ($folder in @("cmaps","standard_fonts")) {
+    New-Item -ItemType Directory -Force "src/vendor/$folder" | Out-Null
+    Copy-Item -Path "node_modules/pdfjs-dist/$folder/*" -Destination "src/vendor/$folder" -Force
+}
+foreach ($reader in @("mammoth","xlsx","pdfjs-dist")) {
     Copy-Item "node_modules/$reader/LICENSE" "src/vendor/$reader-LICENSE.txt"
 }
 node --test "src/*.test.mjs"
@@ -31,10 +35,13 @@ node --test "src/*.test.mjs"
 pwsh -NoProfile -File scripts/build-local.ps1 -TestProfile
 node scripts/verify-chrome.mjs
 node scripts/verify-chrome.mjs --cards
+node scripts/verify-chrome.mjs --todo
+node scripts/verify-assistant.mjs
+node scripts/verify-google-sync.mjs
 node scripts/verify-desktop.mjs
 ```
 
-`config/regression.json`에 검사별 명령과 검증 대상을 기록합니다. 전환 측정값은 WebView2의 애니메이션 콜백 간격입니다. 실제 모니터 출력과는 차이가 날 수 있습니다.
+`config/regression.json`에 검사별 명령과 검증 대상을 기록합니다. 업무비서 및 동기화 Chrome 검사는 합성 자료와 모의 응답을 사용합니다. Windows 검사는 번들에 포함한 PDF와 HWPX 판독기를 전송 직전까지 확인합니다. 전환 측정값은 WebView2의 애니메이션 콜백 간격입니다. 실제 모니터 출력과는 차이가 날 수 있습니다.
 
 ## 서명된 설치 파일 배포
 

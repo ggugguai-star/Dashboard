@@ -148,6 +148,7 @@ import {
 import { isEditMode, isLayoutDirty } from "./widget-grid.js";
 import { saveState } from "./store.js";
 import { bindDesktop } from "./js/desktop.js";
+import { bindAssistant } from "./js/assistant.js";
 import {
   buildCalendar,
   calMove,
@@ -448,9 +449,10 @@ if (typeof window !== 'undefined') {
   });
 }
 
-bindDesktop({
+const desktopActions={
   add:openWidgetTypePicker, settings:openSettings, key:_getGeminiApiKey, entries:searchEntries,
   limits:() => openExternalUrl('https://aistudio.google.com/rate-limit'),
+  model:() => sessionState._widgetGridState?.widgets.find(w=>w.type==='gemini')?.config?.model,
   setup:async () => {
     if (!sessionState._widgetGridState) return;
     if (!sessionState._widgetGridState.widgets.some(w => w.type === 'gemini')) await addWidgetByType('gemini');
@@ -458,7 +460,9 @@ bindDesktop({
     if (widget) await openWidgetSourceDialog(widget.id);
   },
   review:reviewPlan,
-});
+};
+bindDesktop(desktopActions);
+bindAssistant(desktopActions);
 syncGcalToWindow();
 document.addEventListener('click',e=>{
   if(!e.target.closest('#ctx')) document.getElementById('ctx').classList.remove('show');

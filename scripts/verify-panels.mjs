@@ -1,9 +1,69 @@
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
+
+async function verifyTransparency(page) {
+  await page.setViewportSize({width:480,height:440});
+  await page.locator('#quickSettings').click();
+  const slider = page.getByRole('slider', {name:'창 투명도'});
+  assert.equal(await slider.inputValue(), '0');
+  await slider.press('End');
+  assert.equal(await slider.inputValue(), '70');
+  assert.equal(await page.textContent('#spTransparencyVal'), '70%');
+  await slider.press('Home');
+  await page.screenshot({path:'Context/qa-chrome/transparency-small.png'});
+  await slider.press('ArrowRight');
+  assert.equal(await slider.getAttribute('aria-valuetext'), '1%');
+  const box = await slider.boundingBox();
+  await page.mouse.move(box.x+15, box.y+box.height/2);
+  await page.mouse.down();
+  await page.mouse.move(box.x+box.width/2, box.y+box.height/2,{steps:6});
+  assert.equal(await slider.inputValue(),'35');
+  const image = await page.screenshot({omitBackground:true});
+  const {data,info} = await sharp(image).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  for (const [x,y] of [[10,10],[240,220],[475,430]]) {
+    assert.ok(Math.abs(data[(info.width*y+x)*4+3]-166)<=1, '창 전체 투명도 35%');
+  }
+  await page.mouse.up();
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('screenWrap')).opacity),'0.65');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'1');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'1');
+  await page.locator('#quickSettings').click();
+  assert.equal(await slider.inputValue(),'0');
+  await page.getByRole('button',{name:'110%',exact:true}).press('Enter');
+  assert.equal(await page.getByRole('slider',{name:'화면 배율'}).inputValue(),'110');
+  await slider.press('End');
+  await page.locator('#spTransparencyReset').click();
+  assert.equal(await slider.inputValue(),'0');
+  await slider.press('End');
+  const saved = await page.evaluate(async () => {
+    const {sessionState} = await import('./js/session.js');
+    const core = window.__TAURI__.core;
+    const invoke = core.invoke;
+    core.invoke = async (cmd,...args) => {
+      if (cmd === 'plugin:fs|write_text_file') throw Error('QA: write failed');
+      return invoke(cmd,...args);
+    };
+    try {
+      await window.applySettings();
+      return sessionState._widgetGridState.settings.windowTransparency;
+    } finally {
+      core.invoke = invoke;
+    }
+  });
+  assert.equal(saved,0);
+  assert.match(await page.textContent('#toast'),/적용 중 오류/);
+  await page.locator('.sp-close').click();
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'1');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('screenWrap')).opacity),'1');
+  console.log('PASS Chrome 창 투명도 480×440, 키보드, 드래그, 전체 픽셀 알파, 취소, 기본값, 저장 실패');
+}
 
 export async function verifyPanels(page) {
   const initialView = page.viewportSize();
   const initialScale = await page.evaluate(async () => (await import('./js/session.js')).sessionState.userScale);
   try {
+    await verifyTransparency(page);
     for (const [width,height] of [[480,440],[500,540],[840,640],[992,672]]) {
       await page.setViewportSize({width,height});
       const failures = await page.evaluate(async () => {
@@ -43,7 +103,8 @@ export async function verifyPanels(page) {
           for (const [tab,field] of Object.entries({display:'#spScaleSlider',widgets:'#spAddWidgetBtn',google:'#spWeeklyId',appconfig:'#spImportBtn'})) {
             $('.sp-tab[data-tab='+tab+']').click();
             await frame();
-            inspect('.settings-panel',[field,'.sp-apply-btn','.sp-close']);
+            const extra = tab === 'display' ? ['#spTransparencySlider','#spTransparencyReset'] : [];
+            inspect('.settings-panel',[field,...extra,'.sp-apply-btn','.sp-close']);
           }
           $('.sp-close').click();
           $('#quickAdd').click();

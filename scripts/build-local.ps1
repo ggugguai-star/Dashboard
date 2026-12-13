@@ -47,15 +47,20 @@ try {
         $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
         [Environment]::SetEnvironmentVariable($name, $buildEnvironment[$name], 'Process')
     }
-    if (!(Test-Path -LiteralPath $tauri -PathType Leaf)) {
+    if (!(Test-Path -LiteralPath $tauri -PathType Leaf) -or !(Test-Path -LiteralPath 'node_modules/pdfjs-dist/legacy/build/pdf.min.mjs' -PathType Leaf)) {
         # The frontend fonts are already in src/fonts.
         & "$node/npm.cmd" ci --ignore-scripts --no-audit --no-fund
         if ($LASTEXITCODE -ne 0) { throw "npm ci failed ($LASTEXITCODE)." }
     }
     # Ship the browser-only document readers within frontendDist.
     New-Item -ItemType Directory -Force 'src/vendor' | Out-Null
-    Copy-Item -LiteralPath 'node_modules/mammoth/mammoth.browser.min.js','node_modules/xlsx/xlsx.mjs' -Destination 'src/vendor'
-    foreach ($reader in @('mammoth','xlsx')) {
+    Copy-Item -LiteralPath 'node_modules/mammoth/mammoth.browser.min.js','node_modules/xlsx/xlsx.mjs',
+        'node_modules/pdfjs-dist/legacy/build/pdf.min.mjs','node_modules/pdfjs-dist/legacy/build/pdf.worker.min.mjs' -Destination 'src/vendor'
+    foreach ($folder in @('cmaps','standard_fonts')) {
+        New-Item -ItemType Directory -Force "src/vendor/$folder" | Out-Null
+        Copy-Item -Path "node_modules/pdfjs-dist/$folder/*" -Destination "src/vendor/$folder" -Force
+    }
+    foreach ($reader in @('mammoth','xlsx','pdfjs-dist')) {
         Copy-Item -LiteralPath "node_modules/$reader/LICENSE" -Destination "src/vendor/$reader-LICENSE.txt"
     }
     if ($TestProfile) {

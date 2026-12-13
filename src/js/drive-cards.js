@@ -14,7 +14,16 @@ import { openExternalUrl, openPath } from "./native-bridge.js";
 import { connectCard } from "./gemini-chat.js";
 import { openSettings, switchSpTab } from "./settings.js";
 
-async function loadDriveImagesForWidget(widgetId, folderId){
+// 같은 카드의 다음 새로고침 또는 계정 해제 뒤 도착한 응답은 버린다.
+const activeLoads = new Map();
+function beginLoad(widgetId) {
+  const session = _gcalCache;
+  const request = Symbol();
+  activeLoads.set(widgetId, request);
+  return () => session === _gcalCache && activeLoads.get(widgetId) === request;
+}
+
+async function loadDriveImagesForWidget(widgetId, folderId, current){
   if (isContentSyncPaused()) return;
   if (!folderId) {
     showDriveEmptyForWidget(widgetId, WP_EMPTY_MAIN, '위젯 ⚙ 설정에서 폴더 ID를 입력해 주세요');
@@ -22,22 +31,23 @@ async function loadDriveImagesForWidget(widgetId, folderId){
   }
   showDriveLoadingForWidget(widgetId);
   const result = await listDriveImages(folderId);
+  if (!current()) return false;
   if (result.error) {
+    sessionState.driveImgFiles[widgetId] = [];
     showDriveEmptyForWidget(
       widgetId,
-      result.error === 'not_authenticated' ? 'Google 계정을 연결해 주세요' : result.error,
+      result.error === 'not_authenticated' ? 'Google 계정을 연결해 주세요' : '사진을 불러오지 못했어요',
       '',
     );
-    return;
+    return false;
   }
-  if (!sessionState.driveImgFiles[widgetId]) sessionState.driveImgFiles[widgetId] = [];
   sessionState.driveImgFiles[widgetId] = result.files || [];
   sessionState.driveImgIdx[widgetId] = 0;
   if (!sessionState.driveImgFiles[widgetId].length) {
     showDriveEmptyForWidget(widgetId, '이 폴더에는 표시할 사진이 없어요', WP_EMPTY_SUB);
     return;
   }
-  await showDriveImageForWidget(widgetId, 0);
+  return showDriveImageForWidget(widgetId, 0);
 }
 
 function showDriveLoadingForWidget(widgetId){
@@ -85,9 +95,10 @@ async function showDriveImageForWidget(widgetId, idx){
     mockEl.innerHTML = '<div style="font-size:22px">⏳</div><div style="font-size:12px;color:var(--text4)">로딩 중...</div>';
   }
   const result = await getDriveImageData(fileId);
+  if (files !== sessionState.driveImgFiles[widgetId] || sessionState.driveImgIdx[widgetId] !== idx) return false;
   if (result.error) {
-    if (mockEl) mockEl.innerHTML = `<div style="font-size:20px">⚠️</div><div style="font-size:11px;color:var(--text4)">${result.error}</div>`;
-    return;
+    if (mockEl) mockEl.textContent = '사진을 받지 못했어요. ' + result.error;
+    return false;
   }
   const dataUrl = `data:${result.mimeType};base64,${result.data}`;
   sessionState.driveImgCache[fileId] = dataUrl;
@@ -99,7 +110,7 @@ async function showDriveImageForWidget(widgetId, idx){
 export function drivePrevForWidget(widgetId){ void showDriveImageForWidget(widgetId, (sessionState.driveImgIdx[widgetId] ?? 0) - 1); }
 export function driveNextForWidget(widgetId){ void showDriveImageForWidget(widgetId, (sessionState.driveImgIdx[widgetId] ?? 0) + 1); }
 
-async function loadDriveFileListForWidget(widgetId, folderId) {
+async function loadDriveFileListForWidget(widgetId, folderId, current) {
   const listEl = document.getElementById(`driveFileList_${widgetId}`);
   if (!listEl) return;
   if (!folderId) {
@@ -108,13 +119,14 @@ async function loadDriveFileListForWidget(widgetId, folderId) {
   }
   listEl.innerHTML = '<div class="db-loading">⏳ 로딩 중...</div>';
   const result = await listDriveFolder(folderId);
+  if (!current()) return false;
   if (result.error === 'not_authenticated') {
     listEl.innerHTML = '<div class="db-unauth">🔐 Google 미연결</div>';
-    return;
+    return false;
   }
   if (result.error) {
-    listEl.innerHTML = `<div class="db-empty">❌ ${result.error}</div>`;
-    return;
+    listEl.textContent = '❌ ' + result.error;
+    return false;
   }
   const files = result.files || [];
   if (!files.length) {
@@ -151,10 +163,19 @@ export async function driveRefreshForWidget(widgetId){
   const w = sessionState._widgetGridState?.widgets?.find((x) => x.id === widgetId);
   if (!w) return;
   const folderId = w.source?.folderId || '';
-  await Promise.all([
-    loadDriveImagesForWidget(widgetId, folderId),
-    loadDriveFileListForWidget(widgetId, folderId),
+  return refreshDrive(w.id, folderId, true);
+}
+
+async function refreshDrive(widgetId, folderId, force) {
+  const current = beginLoad(widgetId);
+  const files = sessionState.driveImgFiles[widgetId] || [];
+  if (force) for (const file of files) delete sessionState.driveImgCache[file.id];
+  sessionState.driveImgFiles[widgetId] = [];
+  const results = await Promise.all([
+    loadDriveImagesForWidget(widgetId, folderId, current),
+    loadDriveFileListForWidget(widgetId, folderId, current),
   ]);
+  return !results.includes(false);
 }
 
 function _gworkspaceFileUrl(cfg, file) {
@@ -173,7 +194,7 @@ function renderGWorkspaceListForWidget(widgetId, widgetType, result) {
     return;
   }
   if (result?.error) {
-    listEl.innerHTML = `<div class="gfile-empty">⚠️ ${result.error}</div>`;
+    listEl.textContent = '⚠️ ' + result.error;
     return;
   }
   const files = result?.files || [];
@@ -204,34 +225,26 @@ async function loadGWorkspaceWidget(widgetId, widgetType, { force = false } = {}
   if (!cfg) return;
   const listEl = document.getElementById(`gfileList_${widgetId}`);
   if (listEl) listEl.innerHTML = '<div class="gfile-empty">⏳ 로딩 중...</div>';
-  const fetcher = () => listDriveFilesByMime(cfg.mime);
-  const result = force
-    ? await fetcher()
-    : await fetchCached(
-      _gcalCache,
-      buildDriveMimeListKey(cfg.mime),
-      DEFAULT_LIST_TTL_MS,
-      fetcher,
-    );
+  const current = beginLoad(widgetId);
+  const key = buildDriveMimeListKey(cfg.mime);
+  if (force) invalidateCache(_gcalCache, key);
+  const result = await fetchCached(_gcalCache, key, DEFAULT_LIST_TTL_MS, () => listDriveFilesByMime(cfg.mime));
+  if (!current()) return false;
   renderGWorkspaceListForWidget(widgetId, widgetType, result);
+  return !result.error;
 }
 
 export async function refreshGWorkspaceWidget(widgetId, widgetType, { force = true } = {}) {
-  if (force) invalidateCache(_gcalCache, buildDriveMimeListKey(GWORKSPACE_WIDGET_CONFIG[widgetType]?.mime || ''));
-  await loadGWorkspaceWidget(widgetId, widgetType, { force });
-}
-
-async function syncAllGWorkspaceWidgets(widgetType) {
-  if (isContentSyncPaused() || !sessionState._widgetGridState) return;
-  for (const w of (sessionState._widgetGridState.widgets || []).filter((x) => x.type === widgetType)) {
-    await loadGWorkspaceWidget(w.id, widgetType);
-  }
+  return loadGWorkspaceWidget(widgetId, widgetType, { force });
 }
 
 export async function syncAllGWorkspaceWidgetsAll() {
-  for (const type of GWORKSPACE_WIDGET_TYPES) {
-    await syncAllGWorkspaceWidgets(type);
+  if (isContentSyncPaused() || !sessionState._widgetGridState) return false;
+  let ok = true;
+  for (const w of sessionState._widgetGridState.widgets.filter(w => GWORKSPACE_WIDGET_TYPES.includes(w.type))) {
+    if (!await loadGWorkspaceWidget(w.id, w.type)) ok = false;
   }
+  return ok;
 }
 
 export function renderAllGWorkspaceWidgets() {
@@ -241,13 +254,29 @@ export function renderAllGWorkspaceWidgets() {
   }
 }
 
-export async function syncAllDriveWidgets(){
-  if (isContentSyncPaused() || !sessionState._widgetGridState) return;
-  for (const w of (sessionState._widgetGridState?.widgets || []).filter((x) => x.type === 'drive')) {
-    const folderId = w.source?.folderId || '';
-    await Promise.all([
-      loadDriveImagesForWidget(w.id, folderId),
-      loadDriveFileListForWidget(w.id, folderId),
-    ]);
+export async function syncAllDriveWidgets({force = false} = {}){
+  if (isContentSyncPaused() || !sessionState._widgetGridState) return false;
+  if (force) sessionState.driveImgCache = {};
+  let ok = true;
+  for (const w of sessionState._widgetGridState.widgets.filter(w => w.type === 'drive')) {
+    if (!await refreshDrive(w.id, w.source?.folderId || '', false)) ok = false;
+  }
+  return ok;
+}
+
+export function clearDriveWidgets(){
+  activeLoads.clear();
+  sessionState.driveImgCache = {};
+  sessionState.driveImgIdx = {};
+  sessionState.driveImgFiles = {weekly:[], memo:[]};
+  window.closeImgZoom?.();
+  for (const w of sessionState._widgetGridState?.widgets || []) {
+    if (w.type === 'drive') {
+      document.getElementById('driveImg_' + w.id)?.removeAttribute('src');
+      showDriveEmptyForWidget(w.id, 'Google 미연결', '');
+      document.getElementById('driveFileList_' + w.id)?.replaceChildren();
+    } else if (GWORKSPACE_WIDGET_TYPES.includes(w.type)) {
+      renderGWorkspaceListForWidget(w.id, w.type, {error:'not_authenticated'});
+    }
   }
 }

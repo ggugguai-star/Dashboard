@@ -2,6 +2,12 @@
   "schema_version": 1,
   "requirements": [
     {
+      "id": "window-transparency-preview-and-restore",
+      "state": "planned",
+      "checks": ["frontend", "chrome-fixtures", "qa-build", "windows-webview", "tauri-release"],
+      "required_kinds": ["unit", "visual", "e2e", "build"]
+    },
+    {
       "id": "tauri-commands-and-keyring",
       "state": "existing",
       "checks": [
@@ -180,6 +186,21 @@
       ]
     },
     {
+      "id": "gemini-model-select-and-daily-estimate",
+      "state": "planned",
+      "checks": [
+        "chrome-fixtures",
+        "qa-build",
+        "windows-webview",
+        "frontend"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e"
+      ]
+    },
+    {
       "id": "duplicate-launch-from-tray-after-login",
       "state": "planned",
       "checks": [
@@ -290,6 +311,278 @@
         "build",
         "e2e"
       ]
+    },
+    {
+      "id": "assistant-brief",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-priority",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-search",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-focus",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-weekly",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-official",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-compare",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-sheet",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-capture",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-files",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-notes",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-notice",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-minutes",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-split",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-proof",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "assistant-consent-quota-and-documents",
+      "state": "planned",
+      "checks": [
+        "assistant-chrome",
+        "frontend",
+        "qa-build",
+        "windows-webview"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
+    },
+    {
+      "id": "google-synchronization-and-permissions",
+      "state": "planned",
+      "checks": [
+        "google-sync",
+        "chrome-fixtures",
+        "frontend",
+        "qa-build"
+      ],
+      "required_kinds": [
+        "unit",
+        "visual",
+        "e2e",
+        "build"
+      ]
     }
   ],
   "checks": [
@@ -324,6 +617,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -341,6 +635,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -349,6 +649,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -394,7 +696,9 @@
         "src/js/google-client.js",
         "src/js/motion.js",
         "src/diary.png",
-        "scripts/build-stickers.mjs"
+        "scripts/build-stickers.mjs",
+        "package.json",
+        "package-lock.json"
       ],
       "timeout_seconds": 20
     },
@@ -406,6 +710,8 @@
         "--test",
         "--test-reporter=tap",
         "src/desktop.test.mjs",
+        "src/assistant.test.mjs",
+        "src/assistant-files.test.mjs",
         "src/gemini.test.mjs",
         "src/google-cache.test.mjs",
         "src/layout-engine.test.mjs",
@@ -419,6 +725,8 @@
       ],
       "inputs": [
         "src/desktop.test.mjs",
+        "src/assistant.test.mjs",
+        "src/assistant-files.test.mjs",
         "src/gemini.test.mjs",
         "src/google-cache.test.mjs",
         "src/layout-engine.test.mjs",
@@ -432,6 +740,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -449,6 +758,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -457,6 +772,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -494,7 +811,9 @@
         "src/diary.test.mjs",
         "src/google-client.test.mjs",
         "src/diary.png",
-        "scripts/build-stickers.mjs"
+        "scripts/build-stickers.mjs",
+        "package.json",
+        "package-lock.json"
       ],
       "timeout_seconds": 20
     },
@@ -512,6 +831,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -529,6 +849,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -537,6 +863,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -574,11 +902,14 @@
         "src/js/motion.js",
         "scripts/verify-diary-events.mjs",
         "scripts/verify-panels.mjs",
+        "scripts/verify-gemini-models.mjs",
         "scripts/verify-updater.mjs",
         "scripts/verify-card-fit.mjs",
         "src/diary.png",
         "scripts/build-stickers.mjs",
-        "scripts/verify-todo-fit.mjs"
+        "scripts/verify-todo-fit.mjs",
+        "package.json",
+        "package-lock.json"
       ],
       "timeout_seconds": 50
     },
@@ -598,6 +929,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -615,6 +947,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -623,6 +961,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -672,9 +1012,10 @@
         "src/diary.png",
         "scripts/build-stickers.mjs",
         "src-tauri/icons/icon.png",
-        "src-tauri/icons/icon.ico"
+        "src-tauri/icons/icon.ico",
+        "package.json"
       ],
-      "timeout_seconds": 310
+      "timeout_seconds": 260
     },
     {
       "id": "chrome-fixtures",
@@ -689,6 +1030,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -706,6 +1048,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -714,6 +1062,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -751,11 +1101,14 @@
         "src/js/motion.js",
         "scripts/verify-diary-events.mjs",
         "scripts/verify-panels.mjs",
+        "scripts/verify-gemini-models.mjs",
         "scripts/verify-updater.mjs",
         "scripts/verify-card-fit.mjs",
         "src/diary.png",
         "scripts/build-stickers.mjs",
-        "scripts/verify-todo-fit.mjs"
+        "scripts/verify-todo-fit.mjs",
+        "package.json",
+        "package-lock.json"
       ],
       "timeout_seconds": 70
     },
@@ -773,6 +1126,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -790,6 +1144,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -798,6 +1158,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -835,11 +1197,14 @@
         "src/js/motion.js",
         "scripts/verify-diary-events.mjs",
         "scripts/verify-panels.mjs",
+        "scripts/verify-gemini-models.mjs",
         "scripts/verify-updater.mjs",
         "scripts/verify-card-fit.mjs",
         "src/diary.png",
         "scripts/build-stickers.mjs",
-        "scripts/verify-todo-fit.mjs"
+        "scripts/verify-todo-fit.mjs",
+        "package.json",
+        "package-lock.json"
       ],
       "timeout_seconds": 75
     },
@@ -856,6 +1221,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -873,6 +1239,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -881,6 +1253,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -930,7 +1304,9 @@
         "src/diary.png",
         "scripts/build-stickers.mjs",
         "src-tauri/icons/icon.png",
-        "src-tauri/icons/icon.ico"
+        "src-tauri/icons/icon.ico",
+        "package.json",
+        "package-lock.json"
       ],
       "timeout_seconds": 180
     },
@@ -951,6 +1327,7 @@
         "src/css/cards.css",
         "src/css/categories.css",
         "src/css/desktop.css",
+        "src/css/assistant.css",
         "src/css/dialogs.css",
         "src/css/grid.css",
         "src/css/preferences.css",
@@ -968,6 +1345,12 @@
         "src/index.html",
         "src/js/account.js",
         "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
         "src/js/alarms.js",
         "src/js/calendar-cache.js",
         "src/js/desktop.js",
@@ -976,6 +1359,8 @@
         "src/js/drive-cards.js",
         "src/js/event-dialog.js",
         "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
         "src/js/google-sync.js",
         "src/js/icon-picker.js",
         "src/js/lightbox.js",
@@ -1024,9 +1409,190 @@
         "src/diary.png",
         "scripts/build-stickers.mjs",
         "src-tauri/icons/icon.png",
-        "src-tauri/icons/icon.ico"
+        "src-tauri/icons/icon.ico",
+        "package.json"
       ],
-      "timeout_seconds": 440
+      "timeout_seconds": 380
+    },
+    {
+      "id": "assistant-chrome",
+      "kind": "visual",
+      "argv": [
+        "node",
+        "scripts/verify-assistant.mjs"
+      ],
+      "inputs": [
+        "src/app.js",
+        "src/css/base.css",
+        "src/css/cards.css",
+        "src/css/categories.css",
+        "src/css/desktop.css",
+        "src/css/assistant.css",
+        "src/css/dialogs.css",
+        "src/css/grid.css",
+        "src/css/preferences.css",
+        "src/fonts/faces-1.css",
+        "src/fonts/faces-2.css",
+        "src/fonts/faces-3.css",
+        "src/fonts/faces-4.css",
+        "src/fonts/faces-5.css",
+        "src/fonts/faces-6.css",
+        "src/fonts/faces-7.css",
+        "src/fonts/fonts.css",
+        "src/gemini.js",
+        "src/google-api.js",
+        "src/google-cache.js",
+        "src/index.html",
+        "src/js/account.js",
+        "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
+        "src/js/alarms.js",
+        "src/js/calendar-cache.js",
+        "src/js/desktop.js",
+        "src/js/display.js",
+        "src/js/drive-browser.js",
+        "src/js/drive-cards.js",
+        "src/js/event-dialog.js",
+        "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
+        "src/js/google-sync.js",
+        "src/js/icon-picker.js",
+        "src/js/lightbox.js",
+        "src/js/local-cards.js",
+        "src/js/native-bridge.js",
+        "src/js/native-services.js",
+        "src/js/planner.js",
+        "src/js/session.js",
+        "src/js/settings.js",
+        "src/js/shortcut-drag.js",
+        "src/js/shortcuts.js",
+        "src/js/ui-utils.js",
+        "src/js/widget-icons.js",
+        "src/js/widget-manager.js",
+        "src/js/widget-mount.js",
+        "src/js/window-control.js",
+        "src/layout-engine.js",
+        "src/local-widgets.js",
+        "src/store.js",
+        "src/styles.css",
+        "src/token-store.js",
+        "src/ui-icons.svg",
+        "src/weather-api.js",
+        "src/widget-grid.js",
+        "src/css/card-fit.css",
+        "src/css/diary-events.css",
+        "src/css/diary.css",
+        "src/css/motion.css",
+        "src/css/panel-fit.css",
+        "src/diary.svg",
+        "src/js/diary-art.js",
+        "src/js/diary.js",
+        "src/js/google-client.js",
+        "src/js/motion.js",
+        "src/diary.png",
+        "scripts/build-stickers.mjs",
+        "package.json",
+        "package-lock.json",
+        "src-tauri/tauri.conf.json",
+        "scripts/verify-assistant.mjs"
+      ],
+      "timeout_seconds": 65
+    },
+    {
+      "id": "google-sync",
+      "kind": "e2e",
+      "argv": [
+        "node",
+        "scripts/verify-google-sync.mjs"
+      ],
+      "inputs": [
+        "src/app.js",
+        "src/css/base.css",
+        "src/css/cards.css",
+        "src/css/categories.css",
+        "src/css/desktop.css",
+        "src/css/assistant.css",
+        "src/css/dialogs.css",
+        "src/css/grid.css",
+        "src/css/preferences.css",
+        "src/fonts/faces-1.css",
+        "src/fonts/faces-2.css",
+        "src/fonts/faces-3.css",
+        "src/fonts/faces-4.css",
+        "src/fonts/faces-5.css",
+        "src/fonts/faces-6.css",
+        "src/fonts/faces-7.css",
+        "src/fonts/fonts.css",
+        "src/gemini.js",
+        "src/google-api.js",
+        "src/google-cache.js",
+        "src/index.html",
+        "src/js/account.js",
+        "src/js/agenda.js",
+        "src/js/assistant-board.js",
+        "src/js/assistant-container.js",
+        "src/js/assistant-core.js",
+        "src/js/assistant-files.js",
+        "src/js/assistant-run.js",
+        "src/js/assistant.js",
+        "src/js/alarms.js",
+        "src/js/calendar-cache.js",
+        "src/js/desktop.js",
+        "src/js/display.js",
+        "src/js/drive-browser.js",
+        "src/js/drive-cards.js",
+        "src/js/event-dialog.js",
+        "src/js/gemini-chat.js",
+        "src/js/gemini-controls.js",
+        "src/js/gemini-usage.js",
+        "src/js/google-sync.js",
+        "src/js/icon-picker.js",
+        "src/js/lightbox.js",
+        "src/js/local-cards.js",
+        "src/js/native-bridge.js",
+        "src/js/native-services.js",
+        "src/js/planner.js",
+        "src/js/session.js",
+        "src/js/settings.js",
+        "src/js/shortcut-drag.js",
+        "src/js/shortcuts.js",
+        "src/js/ui-utils.js",
+        "src/js/widget-icons.js",
+        "src/js/widget-manager.js",
+        "src/js/widget-mount.js",
+        "src/js/window-control.js",
+        "src/layout-engine.js",
+        "src/local-widgets.js",
+        "src/store.js",
+        "src/styles.css",
+        "src/token-store.js",
+        "src/ui-icons.svg",
+        "src/weather-api.js",
+        "src/widget-grid.js",
+        "src/css/card-fit.css",
+        "src/css/diary-events.css",
+        "src/css/diary.css",
+        "src/css/motion.css",
+        "src/css/panel-fit.css",
+        "src/diary.svg",
+        "src/js/diary-art.js",
+        "src/js/diary.js",
+        "src/js/google-client.js",
+        "src/js/motion.js",
+        "src/diary.png",
+        "scripts/build-stickers.mjs",
+        "package.json",
+        "package-lock.json",
+        "src-tauri/tauri.conf.json",
+        "scripts/verify-google-sync.mjs"
+      ],
+      "timeout_seconds": 50
     }
   ]
 }

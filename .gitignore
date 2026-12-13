@@ -5,30 +5,38 @@ MDs_backup_*/
 .cursorrules
 .cursorrules.bak
 
+# ── 가상환경 / 의존성 ──
+.venv/
+venv/
+node_modules/
+
 # ── 빌드 산출물 ──
 build/
 dist/
 *.spec
 *.exe
 
+# ── Rust/Tauri 빌드 산출물 ──
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+
 # ── 파이썬 캐시 ──
 __pycache__/
 *.pyc
 
+# ── 도구 캐시 ──
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
 # 참고: AGENTS.md 와 .cursor/rules/ 는 일부러 추적합니다(레포 설정이라 버전관리 가치 있음).
 # agent_orchestrator.py 를 레포에 포함하고 싶으면 위 첫 줄을 지우세요.
-
-# ── [추가] 의존성/빌드 산출물/파이프라인 부산물 (diff-QA 오염 방지) ──
-node_modules/
-src-tauri/target/
-src-tauri/gen/
-MDs_pipeline_bak_*/
-_pre_reset_backup/
-*.bak
-requirements-dev.txt
+/src/vendor/
+/Context/Recovery/
+/Context/qa-*/
 
 # Local build, test evidence and credentials
-/src/vendor/
 /Context/
 /Outputs/
 /.codex/

@@ -143,14 +143,17 @@ export async function getValidAccessToken() {
   if (tokens.expiry_date && Date.now() > tokens.expiry_date - 60_000) {
     try {
       const refreshed = await _refreshAccessToken(tokens);
+      // 갱신 중 연결을 해제했거나 계정이 바뀐 경우 이전 계정으로 덮지 않는다.
+      if ((await loadTokens())?.refresh_token !== tokens.refresh_token) return null;
       tokens.access_token = refreshed.access_token;
       tokens.expiry_date  = Date.now() + (refreshed.expires_in ?? 3600) * 1000;
       if (refreshed.refresh_token) tokens.refresh_token = refreshed.refresh_token;
       await saveTokens(tokens);
     } catch (err) {
       const msg = String(err?.message ?? err);
-      if (/invalid_grant|invalid_client|unauthorized|revoked|expired/i.test(msg)) {
-        await clearTokens();
+      if (/invalid_grant|invalid_client|unauthorized|revoked|expired/i.test(msg)
+          && (await loadTokens())?.refresh_token === tokens.refresh_token) {
+        await clearTokens().catch(() => console.warn('[Auth] 인증 정보 삭제 실패'));
       }
       return null;
     }
@@ -209,7 +212,8 @@ async function _apiFetch(url, options = {}) {
 
     if (res.status === 204) return { success: true };
 
-    const json = await res.json().catch(() => ({}));
+    const json = await res.json().catch(() => null);
+    if (!json || typeof json !== 'object') return { error: `Google 응답 오류 (HTTP ${res.status})` };
     if (!res.ok) {
       return { error: json.error?.message || `HTTP ${res.status}` };
     }
@@ -226,6 +230,25 @@ async function _apiFetch(url, options = {}) {
 //  Calendar
 // ══════════════════════════════════════════════════════════════════════
 
+// 뒤 페이지 실패를 실제 삭제로 오인하지 않도록 완성된 목록만 반환한다.
+async function allPages(url, field = 'items') {
+  const endpoint = new URL(url);
+  const rows = [];
+  const seen = new Set();
+  for (;;) {
+    const page = await _apiFetch(endpoint.toString());
+    if (page.error) return page;
+    const items = page[field] ?? [];
+    if (Array.isArray(page) || !Array.isArray(items) || page.incompleteSearch || items.some(row => !row?.id)) return {error:'Google 목록을 모두 받지 못했어요.'};
+    rows.push(...items);
+    if (!page.nextPageToken) return {[field]: rows};
+    const token = page.nextPageToken;
+    if (typeof token !== 'string' || seen.has(token)) return {error:'Google 목록의 다음 페이지를 열 수 없어요.'};
+    seen.add(token);
+    endpoint.searchParams.set('pageToken', token);
+  }
+}
+
 function _calendarIdPath(calendarId) {
   return encodeURIComponent(calendarId ?? 'primary');
 }
@@ -236,7 +259,7 @@ function _calendarIdPath(calendarId) {
  * @returns {Promise<{calendars:{id:string,summary:string,primary?:boolean,backgroundColor?:string}[]}|{error:string}>}
  */
 export async function getCalendarList() {
-  const json = await _apiFetch(
+  const json = await allPages(
     'https://www.googleapis.com/calendar/v3/users/me/calendarList?maxResults=250'
   );
   if (json.error) return json;
@@ -264,7 +287,10 @@ export async function getCalendarEvents({ calendarId, timeMin, timeMax } = {}) {
     orderBy:      'startTime',
     maxResults:   '250',
   });
-  const json = await _apiFetch(
+  // 위젯의 조회 범위와 표시 날짜를 같은 기기 시간대로 맞춘다.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (zone) params.set('timeZone', zone);
+  const json = await allPages(
     `https://www.googleapis.com/calendar/v3/calendars/${calPath}/events?${params}`
   );
   if (json.error) return json;
@@ -344,15 +370,11 @@ export async function listDriveFolder(folderId) {
   const parentId = folderId || 'root';
   const params = new URLSearchParams({
     q:       `'${parentId}' in parents and trashed=false`,
-    fields:  'files(id,name,mimeType,webViewLink,size,parents)',
+    fields:  'nextPageToken,incompleteSearch,files(id,name,mimeType,webViewLink,size,parents)',
     orderBy: 'folder,name',
     pageSize:'200',
   });
-  const json = await _apiFetch(
-    `https://www.googleapis.com/drive/v3/files?${params}`
-  );
-  if (json.error) return json;
-  return { files: json.files ?? [] };
+  return allPages(`https://www.googleapis.com/drive/v3/files?${params}`, 'files');
 }
 
 /**
@@ -369,15 +391,11 @@ export async function listDriveImages(folderId) {
   const mimeQuery = mimeTypes.map(m => `mimeType='${m}'`).join(' or ');
   const params = new URLSearchParams({
     q:       `'${folderId}' in parents and (${mimeQuery}) and trashed=false`,
-    fields:  'files(id,name,mimeType)',
+    fields:  'nextPageToken,incompleteSearch,files(id,name,mimeType)',
     orderBy: 'name',
     pageSize:'200',
   });
-  const json = await _apiFetch(
-    `https://www.googleapis.com/drive/v3/files?${params}`
-  );
-  if (json.error) return json;
-  return { files: json.files ?? [] };
+  return allPages(`https://www.googleapis.com/drive/v3/files?${params}`, 'files');
 }
 
 /**
@@ -564,32 +582,11 @@ async function _ensureLocalDir(path) {
   }
 }
 
-/** 폴더 내 전체 파일 목록 (페이지네이션) */
-async function _listAllDriveFolderFiles(folderId) {
-  const all = [];
-  let pageToken = '';
-  const parentId = folderId || 'root';
-  do {
-    const params = new URLSearchParams({
-      q: `'${parentId}' in parents and trashed=false`,
-      fields: 'nextPageToken,files(id,name,mimeType,webViewLink,size,parents)',
-      orderBy: 'folder,name',
-      pageSize: '200',
-    });
-    if (pageToken) params.set('pageToken', pageToken);
-    const json = await _apiFetch(`https://www.googleapis.com/drive/v3/files?${params}`);
-    if (json.error) return json;
-    all.push(...(json.files ?? []));
-    pageToken = json.nextPageToken || '';
-  } while (pageToken);
-  return { files: all };
-}
-
 async function _downloadDriveFolderRecursive(folderId, folderName, destParentPath, stats) {
   const localPath = _joinPath(destParentPath, folderName);
   await _ensureLocalDir(localPath);
 
-  const listing = await _listAllDriveFolderFiles(folderId);
+  const listing = await listDriveFolder(folderId);
   if (listing.error) {
     stats.errors.push(`${folderName}: ${listing.error}`);
     return;
@@ -651,7 +648,7 @@ export async function driveDownloadFolder(folderId, folderName, destPath) {
  * @returns {Promise<{lists:{id:string,title:string}[]}|{error:string}>}
  */
 export async function getTaskLists() {
-  const json = await _apiFetch(
+  const json = await allPages(
     'https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100',
   );
   if (json.error) return json;
@@ -668,8 +665,8 @@ export async function getTaskLists() {
  * @returns {Promise<{id:string, title:string}|{error:string}>}
  */
 export async function tasksGetDefaultList() {
-  const json = await _apiFetch(
-    'https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=20'
+  const json = await allPages(
+    'https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100'
   );
   if (json.error) return json;
   const list =
@@ -685,7 +682,7 @@ export async function tasksGetDefaultList() {
  * @returns {Promise<object>}
  */
 export async function tasksListTasks(listId) {
-  const json = await _apiFetch(
+  const json = await allPages(
     `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(listId)}/tasks` +
     `?maxResults=100&showCompleted=true&showHidden=false`
   );
@@ -697,16 +694,17 @@ export async function tasksListTasks(listId) {
  * 새 Task 를 생성한다.
  *
  * @param {string} listId
- * @param {{title:string, notes?:string}} task
+ * @param {{title:string, notes?:string, date?:string}} task
  * @returns {Promise<object>}
  */
-export async function tasksCreateTask(listId, { title, notes = '' }) {
+export async function tasksCreateTask(listId, { title, notes = '', date }) {
+  const due = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date+'T00:00:00.000Z' : undefined;
   return _apiFetch(
     `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(listId)}/tasks`,
     {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ title, notes }),
+      body:    JSON.stringify({ title, notes, due }),
     }
   );
 }

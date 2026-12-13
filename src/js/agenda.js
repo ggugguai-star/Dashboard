@@ -3,6 +3,7 @@ import { stickerButton, stickerNode } from './diary.js';
 import { GWORKSPACE_WIDGET_TYPES } from "./widget-icons.js";
 import {
   _calWidgetState,
+  _gcalCache,
   calTierInlineLimit,
   fetchWidgetCalendarEvents,
   setActiveCalendarWidget,
@@ -14,6 +15,7 @@ import { saveState } from "../store.js";
 import { isAuthenticated } from "../token-store.js";
 import { isContentSyncPaused } from "../widget-grid.js";
 import { icon as desktopIcon } from "./desktop.js";
+import { validDate } from "./planner.js";
 import { tasksCreateTask, tasksDeleteTask, tasksPatchTask } from "../google-api.js";
 import { _todoWidgetListId, buildEventMap, syncGcalToWindow } from "./google-sync.js";
 
@@ -313,43 +315,39 @@ export function calResetForWidget(widgetId){
   st.CM = n.getMonth();
   st.CS = n.getDate();
   renderCalForWidget(widgetId);
+  void syncCalendarForWidget(widgetId);
 }
 
 async function syncCalendarForWidget(widgetId){
-  if (!await isAuthenticated()) return;
   const w = sessionState._widgetGridState?.widgets?.find((x) => x.id === widgetId);
   const st = getCalWidgetState(widgetId);
-  if (!w || !st) return;
-  const from = new Date(st.CY, st.CM - 1, 1).toISOString();
-  const to = new Date(st.CY, st.CM + 2, 0, 23, 59, 59).toISOString();
-  const result = await fetchWidgetCalendarEvents(w, from, to);
-  if (!result) return;
+  if (!w || !st) return false;
+  const request = st.request = (st.request || 0) + 1;
+  const from = new Date(st.CY, st.CM - 1, 1);
+  const to = new Date(st.CY, st.CM + 2, 1);
+  if (!await isAuthenticated() || st.request !== request) return false;
+  const result = await fetchWidgetCalendarEvents(w, from.toISOString(), to.toISOString());
+  if (!result || st.request !== request || result.error) return false;
   st.stickerScopes = result.stickerScopes;
-  st.events = buildEventMap(result.events || [], result.colorMap || {});
+  st.events = buildEventMap(result.events, result.colorMap, from, to);
   renderCalForWidget(widgetId);
+  return !result.listError;
 }
 
 export async function syncAllCalendarWidgets(){
-  if (isContentSyncPaused() || !sessionState._widgetGridState) return;
-  if (!await isAuthenticated()) return;
-  const widgets = (sessionState._widgetGridState?.widgets || []).filter((w) => w.type === 'calendar');
+  if (isContentSyncPaused() || !sessionState._widgetGridState) return false;
+  const widgets = sessionState._widgetGridState.widgets.filter((w) => w.type === 'calendar');
+  let ok = true;
   for (const w of widgets) {
     initCalWidgetState(w.id, w);
-    const st = getCalWidgetState(w.id);
-    if (!st) continue;
-    const from = new Date(st.CY, st.CM - 1, 1).toISOString();
-    const to = new Date(st.CY, st.CM + 2, 0, 23, 59, 59).toISOString();
-    const result = await fetchWidgetCalendarEvents(w, from, to);
-    if (!result) return;
-    st.stickerScopes = result.stickerScopes;
-    st.events = buildEventMap(result.events || [], result.colorMap || {});
-    renderCalForWidget(w.id);
+    if (!await syncCalendarForWidget(w.id)) ok = false;
   }
   const first = widgets[0];
   if (first) {
     const st = getCalWidgetState(first.id);
     if (st) { sessionState.gcalEvents = st.events; syncGcalToWindow(); }
   }
+  return ok;
 }
 
 export function renderTodoListForWidget(widgetId){
@@ -424,58 +422,98 @@ export async function addTodoItemForWidget(widgetId){
   if (!inp || !w || !sessionState._widgetGridState) return;
   const text = inp.value.trim();
   if (!text) return;
+  // 검토용 입력란에서만 구분점 뒤의 날짜를 마감일로 사용한다. 지운 날짜는 다시 넣지 않는다.
+  let date;
+  if (inp.dataset.planDate !== undefined) {
+    const dates = text.split('·').slice(1).map(part => part.trim())
+      .filter(part => /^\d{4}-\d{1,2}-\d{1,2}$/.test(part));
+    if (dates.length > 1 || (dates.length && !validDate(dates[0]))) {
+      showDiaryToast('마감일은 YYYY-MM-DD 형식의 정확한 날짜 하나만 남겨 주세요.', 5000);
+      inp.focus();
+      return;
+    }
+    date = dates[0];
+  }
+  delete inp.dataset.planDate;
   if (!Array.isArray(w.items)) w.items = [];
-  const newItem = { id: Date.now(), text, done: false, alarmDT: '' };
+  const newItem = { id: Date.now(), text, done: false, alarmDT: '', due: date || '', completedAt: '' };
   w.items.push(newItem);
   inp.value = '';
   const listId = _todoWidgetListId(w);
   if (listId) {
-    const result = await tasksCreateTask(listId, { title: text });
+    const session = _gcalCache;
+    const result = await tasksCreateTask(listId, { title: text, date });
+    if (session !== _gcalCache) return;
+    const current = sessionState._widgetGridState?.widgets?.find(x => x.id === widgetId);
+    const row = current?.items?.find(t => t.id === newItem.id);
+    if (!row || listId !== _todoWidgetListId(current)) return;
     if (result?.id) {
-      newItem.taskId = result.id;
-      newItem.taskListId = listId;
+      row.taskId = result.id;
+      row.taskListId = listId;
+      current.items = current.items.filter(t => t === row || t.taskId !== result.id);
+    } else {
+      showDiaryToast('Google Tasks에 추가하지 못해 이 PC에만 저장했어요. 연결과 권한을 확인하세요.',6000);
     }
   }
   renderTodoListForWidget(widgetId);
   await saveState(sessionState._widgetGridState, { immediate: true });
 }
 
-function toggleTodoItemForWidget(widgetId, itemId){
-  const w = sessionState._widgetGridState?.widgets?.find((x) => x.id === widgetId);
-  if (!w?.items) return;
-  const item = w.items.find((t) => t.id === itemId);
+const pendingTasks = new Set();
+
+// Google이 변경을 확인하기 전에는 체크 상태와 원본 항목을 유지한다.
+async function changeTodo(widgetId, itemId, remove) {
+  const findWidget = () => sessionState._widgetGridState?.widgets?.find(w => w.id === widgetId);
+  const w = findWidget();
+  const item = w?.items?.find(t => t.id === itemId);
   if (!item) return;
-  item.done = !item.done;
-  renderTodoListForWidget(widgetId);
-  void saveState(sessionState._widgetGridState);
-  if (item.taskId && item.taskListId) {
-    tasksPatchTask(item.taskListId, item.taskId, {
-      status: item.done ? 'completed' : 'needsAction',
-    }).catch(() => {});
+  const key = JSON.stringify([widgetId, itemId]);
+  if (pendingTasks.has(key)) return;
+  pendingTasks.add(key);
+  const done = !item.done;
+  const session = _gcalCache;
+  try {
+    let completedAt = done ? new Date().toISOString() : '';
+    if (item.taskId) {
+      if (!item.taskListId || item.taskListId !== _todoWidgetListId(w)) {
+        showDiaryToast('할 일 목록이 변경됐어요. 다시 동기화해 주세요.');
+        return;
+      }
+      const result = remove
+        ? await tasksDeleteTask(item.taskListId, item.taskId)
+        : await tasksPatchTask(item.taskListId, item.taskId, {status: done ? 'completed' : 'needsAction'});
+      if (session !== _gcalCache) return;
+      if (result?.error || !result) {
+        showDiaryToast('Google Tasks에 변경을 저장하지 못했어요. 연결과 권한을 확인하세요.',6000);
+        return;
+      }
+      if (done && result.completed) completedAt = result.completed;
+    }
+    const current = findWidget();
+    const row = current?.items?.find(t => t.id === itemId && t.taskListId === item.taskListId);
+    if (!row) return;
+    if (remove) current.items = current.items.filter(t => t !== row);
+    else Object.assign(row, {done, completedAt});
+    renderTodoListForWidget(widgetId);
+    await saveState(sessionState._widgetGridState);
+  } catch {
+    showDiaryToast('할 일 변경을 저장하지 못했습니다. 다시 동기화해 주세요.');
+  } finally {
+    pendingTasks.delete(key);
   }
+}
+
+function toggleTodoItemForWidget(widgetId, itemId){
+  return changeTodo(widgetId, itemId, false);
 }
 
 function deleteTodoItemForWidget(widgetId, itemId){
-  const w = sessionState._widgetGridState?.widgets?.find((x) => x.id === widgetId);
-  if (!w?.items) return;
-  const item = w.items.find((t) => t.id === itemId);
-  if (item?.taskId && item.taskListId) {
-    tasksDeleteTask(item.taskListId, item.taskId).catch(() => {});
-  }
-  w.items = w.items.filter((t) => t.id !== itemId);
-  renderTodoListForWidget(widgetId);
-  void saveState(sessionState._widgetGridState);
+  return changeTodo(widgetId, itemId, true);
 }
 
-export function clearDoneTodosForWidget(widgetId){
-  const w = sessionState._widgetGridState?.widgets?.find((x) => x.id === widgetId);
-  if (!w?.items) return;
-  w.items.filter((t) => t.done).forEach((item) => {
-    if (item.taskId && item.taskListId) {
-      tasksDeleteTask(item.taskListId, item.taskId).catch(() => {});
-    }
-  });
-  w.items = w.items.filter((t) => !t.done);
-  renderTodoListForWidget(widgetId);
-  void saveState(sessionState._widgetGridState);
+export async function clearDoneTodosForWidget(widgetId){
+  const w = sessionState._widgetGridState?.widgets?.find(x => x.id === widgetId);
+  for (const item of w?.items?.filter(t => t.done) || []) {
+    await deleteTodoItemForWidget(widgetId, item.id);
+  }
 }

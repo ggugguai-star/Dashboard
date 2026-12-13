@@ -6,10 +6,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const html = readFileSync(join(root, 'src', 'index.html'), 'utf8');
 
 /* ES module: import 이름과 동일한 로컬 function 선언은 SyntaxError */
-const mod = html.match(/<script type="module">([\s\S]*)<\/script>\s*<\/body>/);
-if (mod) {
-  const body = mod[1];
-  const importNames = new Set();
+const body = html.includes('<script type="module" src="./app.js">')
+  ? readFileSync(join(root,'src','app.js'),'utf8')
+  : html.match(/<script type="module">([\s\S]*)<\/script>\s*<\/body>/)?.[1];
+if (!body) throw new Error('Dashboard module not found');
+const importNames = new Set();
+{
   for (const block of body.matchAll(/import\s*\{([\s\S]*?)\}\s*from\s*['"][^'"]+['"]/g)) {
     for (const part of block[1].split(',')) {
       const name = part.trim().split(/\s+as\s+/).pop()?.trim();
@@ -29,20 +31,19 @@ if (mod) {
   console.log('import collisions: none');
 }
 
-const m = html.match(/Object\.assign\(window,\s*\{([\s\S]*?)\}\);/);
-if (!m) {
+const blocks = [...body.matchAll(/Object\.assign\(window,\s*\{([\s\S]*?)\}\);/g)];
+if (!blocks.length) {
   console.error('Object.assign block not found');
   process.exit(1);
 }
-const names = [...m[1].replace(/\/\/[^\n]*/g, '').matchAll(/\b([a-zA-Z_][a-zA-Z0-9_]*)\b/g)]
-  .map((x) => x[1])
-  .filter((n) => !['window', 'Object', 'assign'].includes(n));
+const names = new Set(blocks.flatMap(m=>m[1].replace(/\/\/[^\n]*/g,'').split(',').map(s=>s.trim()).filter(Boolean)));
+if (!names.size) throw new Error('Empty window exports');
 const missing = [];
 for (const n of names) {
   const re = new RegExp(`(?:function|async function)\\s+${n}\\s*\\(|const\\s+${n}\\s*=`);
-  if (!re.test(html)) missing.push(n);
+  if (!importNames.has(n) && !re.test(body)) missing.push(n);
 }
-console.log('exports:', names.length);
+console.log('exports:', names.size);
 if (missing.length) {
   console.error('MISSING:', missing.join(', '));
   process.exit(1);
