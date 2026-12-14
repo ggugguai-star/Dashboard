@@ -290,6 +290,7 @@ export async function finishWidgetLayoutEdit(save = true) {
       await saveState(sessionState._widgetGridState, { immediate: true });
     } catch (e) {
       console.warn('[WidgetGrid] saveState failed:', e);
+      showToast('위젯 배치를 저장하지 못했어요. 저장 공간을 확인하세요.');
     }
   }
   initGeminiWidgetRuntimes(sessionState._widgetGridState);

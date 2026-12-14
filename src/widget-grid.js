@@ -1,6 +1,7 @@
 /**
  * widget-grid.js — 위젯 그리드 렌더 + 편집 + ResizeObserver 반응형 (단계 7)
  */
+import {bindNarrowGrid} from './js/narrow-grid.js';
 import {
   GRID_COLS,
   compactLayout,
@@ -688,6 +689,7 @@ function attachWidgetGestureHandlers(container, state, hooks = {}) {
   };
 
   const onResizeDown = (e) => {
+    if (e.defaultPrevented) return;
     if (_editMode || _resizeSession || _dragSession || e.button !== 0) return;
     const zone = e.target.closest('.widget-corner-zone');
     if (!zone || !canvas.contains(zone)) return;
@@ -745,6 +747,7 @@ function attachWidgetGestureHandlers(container, state, hooks = {}) {
   };
 
   const onMoveDown = (e) => {
+    if (e.defaultPrevented) return;
     if (_editMode || _resizeSession || _dragSession || e.button !== 0) return;
     const zone = e.target.closest('.widget-move-zone');
     if (!zone || !canvas.contains(zone)) return;
@@ -844,6 +847,16 @@ function attachWidgetGestureHandlers(container, state, hooks = {}) {
     }
   };
 
+  const unbindNarrow=bindNarrowGrid(canvas,state,{
+    busy:isEditMode,
+    start:id=>beginGestureEdit(container,state,id,hooks),
+    end:save=>{
+      if(save) _layoutDirty=true;
+      const finish=save?hooks.onSessionEnd:hooks.onEsc;
+      if (finish) void finish();
+      else void endGestureEdit(container,state,hooks,{save});
+    },
+  });
   canvas.addEventListener('pointerdown', onResizeDown);
   canvas.addEventListener('pointerdown', onMoveDown);
   canvas.addEventListener('pointermove', onResizeMove);
@@ -852,6 +865,7 @@ function attachWidgetGestureHandlers(container, state, hooks = {}) {
   canvas.addEventListener('pointercancel', onPointerCancel);
 
   return () => {
+    unbindNarrow();
     canvas.removeEventListener('pointerdown', onResizeDown);
     canvas.removeEventListener('pointerdown', onMoveDown);
     canvas.removeEventListener('pointermove', onResizeMove);

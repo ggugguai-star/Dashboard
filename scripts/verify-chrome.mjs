@@ -6,6 +6,7 @@ import {verifyDiaryEvents} from './verify-diary-events.mjs';
 import {verifyUpdater} from './verify-updater.mjs';
 import {verifyWeekplan} from './verify-weekplan.mjs';
 import {verifyAlbum} from './verify-album.mjs';
+import {verifyNarrow} from './verify-narrow.mjs';
 // Local-only contract tests. No real credential, external request or user profile.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
@@ -77,6 +78,7 @@ try {
   else if(process.argv.includes('--cards')){await verifyCardFit(page);assert.deepEqual(errors,[]);}
   else if(process.argv.includes('--weekplan')){await verifyWeekplan(page,output);assert.deepEqual(errors,[]);}
   else if(process.argv.includes('--album')){await verifyAlbum(page,output);assert.deepEqual(errors,[]);}
+  else if(process.argv.includes('--narrow')){await verifyNarrow(page,output);assert.deepEqual(errors,[]);}
   else {
   await verifyPanels(page);
   await verifyDiaryEvents(page);
@@ -192,6 +194,7 @@ try {
   await verifyUpdater(page);
   await verifyWeekplan(page,output);
   await verifyAlbum(page,output);
+  await verifyNarrow(page,output);
   assert.deepEqual(errors,[]);
   console.log('PASS diary events, updater, Chrome 8 sizes / autostart failure / AI review and cancel, 429 / backup / DOCX XLSX');
   }

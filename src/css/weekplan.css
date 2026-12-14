@@ -1,6 +1,6 @@
 /* The grid supplies a size container for each widget. Keep every weekday visible. */
 @media(max-width:949px) {
-  .widget-grid-canvas .widget-cell[data-widget-type=weekplan] {grid-column:1/-1;height:414px!important}
+  .widget-grid-canvas .widget-cell[data-widget-type=weekplan] {grid-column:1/-1;height:var(--narrow-height,414px)!important}
 }
 .wp-range,.wp-nav,.wp-number,.wp-entry,.wp-total {font-variant-numeric:tabular-nums}
 .wp-range {color:var(--text3);font-size:13px;font-weight:600;white-space:nowrap}

@@ -97,7 +97,7 @@ async function launch() {
   });
   await page.waitForFunction(() => window.__dashReady === true);
   assert.equal(await page.evaluate(() => window.__TAURI__.app.getIdentifier()), 'com.work.dashboard.quality');
-  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '4.2.0');
+  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '4.2.1');
   return { browser, page };
 }
 
@@ -178,6 +178,23 @@ try {
   const normalWidth=Math.min(1200,workW-32), normalHeight=Math.min(760,workH-36);
   const crashWidth=Math.max(952,normalWidth-92), crashHeight=normalHeight-28;
   assert.ok(normalWidth>=960 && normalHeight>=500,'Window drag tests require a 960px wide desktop');
+  await resize(660,Math.min(720,normalHeight));
+  const compactTodo=page.locator('.widget-cell[data-widget-id="todo-1"]');
+  const compactGrip=compactTodo.locator('.widget-corner-zone');
+  await compactGrip.scrollIntoViewIfNeeded();
+  const gripBox=await compactGrip.boundingBox();
+  const gx=gripBox.x+gripBox.width-7, gy=gripBox.y+gripBox.height-7;
+  await page.mouse.move(gx,gy);
+  await page.mouse.down();
+  await page.mouse.move(gx-110,gy-40,{steps:8});
+  await page.mouse.up();
+  const narrowTodo=async()=>(await readState()).widgets.find(w=>w.id==='todo-1')?.narrow;
+  await until(async()=> (await narrowTodo())?.wide===true,'narrow span saved');
+  assert.ok((await narrowTodo()).height<290);
+  await compactTodo.locator('.widget-move-zone').press('ArrowUp');
+  await until(async()=>Number.isInteger((await narrowTodo())?.order),'narrow order saved');
+  const smallPrefs=await narrowTodo();
+  await page.locator('#widgetGridMount').evaluate(el=>{el.scrollTop=0});
   await resize(normalWidth,normalHeight);
   await page.evaluate(async () => {
     const t = window.__TAURI__, win=t.window.getCurrentWindow();
@@ -393,6 +410,7 @@ try {
   await second.page.locator(`${cells} >> nth=6`).waitFor({ state: 'attached' });
   assert.ok(await second.page.locator('#setupOverlay').isHidden());
   assert.deepEqual(await layoutFromDisk(), afterDisk);
+  assert.deepEqual(await narrowTodo(),smallPrefs,'small layout preserved after restart');
   assert.deepEqual(await layoutFromDom(second.page), afterDom);
   assert.equal(await second.page.inputValue('#spTransparencySlider'),'35');
   assert.equal(await second.page.evaluate(()=>getComputedStyle(document.documentElement).opacity),'0.65');
