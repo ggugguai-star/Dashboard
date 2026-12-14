@@ -1,8 +1,8 @@
 import { flushSaveState } from "../store.js";
-import { sessionState } from "./session.js";
+import { dashboardActions, sessionState } from "./session.js";
 import { tDialogOpen, tInvoke, tListen } from "./native-bridge.js";
 import { GoogleClientError, chooseGoogleClient, loadGoogleClient, newOAuthState } from "./google-client.js";
-import { exchangeCodeForTokens, getAuthUrl, getValidAccessToken } from "../google-api.js";
+import { exchangeCodeForTokens, exchangePhotosCode, getAuthUrl, getValidAccessToken } from "../google-api.js";
 import { clearTokens } from "../token-store.js";
 import { showToast } from "./ui-utils.js";
 
@@ -137,23 +137,63 @@ export function onAuthUpdate(cb) {
   };
 }
 
+// One native loopback server and one pair of event listeners serve both consent flows.
+async function browserCode(client, {photos, signal, onOpen}) {
+  const listeners = [];
+  let timer, finish;
+  const cancel = () => finish(null);
+  try {
+    const state = newOAuthState();
+    const callback = new Promise(resolve => { finish = resolve; });
+    signal?.addEventListener('abort', cancel, {once:true});
+    listeners.push(await tListen('auth-code', evt => finish(evt.payload)));
+    listeners.push(await tListen('auth-code-error', cancel));
+    signal?.throwIfAborted();
+    await tInvoke('start_oauth', {state});
+    signal?.throwIfAborted();
+    await tInvoke('plugin:shell|open', {path: getAuthUrl(client, state, photos)});
+    onOpen?.();
+    timer = setTimeout(cancel, 125000);
+    return await callback;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+    for (const off of listeners) {
+      try { await off(); } catch { console.warn('[OAuth] 콜백 정리를 완료하지 못했습니다.'); }
+    }
+  }
+}
+
+export async function authorizePhotos(email, signal, onStatus) {
+  if (authPending) throw new GoogleClientError('이미 Google 연결을 진행하고 있어요.');
+  authPending = true;
+  try {
+    const client = await loadGoogleClient();
+    if (!client) throw new GoogleClientError('설정 → Google에서 데스크톱 앱용 OAuth 파일을 먼저 등록해 주세요.');
+    const verifier = newOAuthState();
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    const challenge = btoa(String.fromCharCode(...new Uint8Array(digest)))
+      .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+    const code = await browserCode(client, {photos:{email,challenge}, signal,
+      onOpen:() => onStatus('브라우저에서 Google 포토 사진 선택 권한을 허용해 주세요.')});
+    signal.throwIfAborted();
+    if (!code) throw new GoogleClientError('Google 포토 연결이 취소되었거나 인증 시간이 지났어요.');
+    return await exchangePhotosCode(code,client,verifier,email,AbortSignal.any([signal,AbortSignal.timeout(30000)]));
+  } catch (error) {
+    if (signal.aborted) throw new DOMException('사진 선택을 취소했어요.', 'AbortError');
+    if (error instanceof GoogleClientError) throw error;
+    throw new GoogleClientError('Google 포토 인증을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  } finally { authPending = false; }
+}
+
 export async function googleAuthStart() {
   if (authPending) return {success: false, error: '이미 Google 연결을 진행하고 있어요.'};
   authPending = true;
-  const listeners = [];
-  let timer;
   try {
     const client = await loadGoogleClient() || await chooseGoogleClient();
-    const state = newOAuthState();
-    let finish;
-    const callback = new Promise(resolve => { finish = resolve; });
-    listeners.push(await tListen('auth-code', evt => finish(evt.payload)));
-    listeners.push(await tListen('auth-code-error', () => finish(null)));
-    await tInvoke('start_oauth', {state});
-    await tInvoke('plugin:shell|open', {path: getAuthUrl(client, state)});
-    _authUpdateCallback?.('브라우저에서 Google 계정을 선택해 주세요.');
-    timer = setTimeout(() => finish(null), 125000);
-    const code = await callback;
+    const code = await browserCode(client, {
+      onOpen:() => _authUpdateCallback?.('브라우저에서 Google 계정을 선택해 주세요.'),
+    });
     if (!code) throw Error('No authorization code');
     _authUpdateCallback?.('Google 계정 연결을 확인하고 있어요.');
     const result = await exchangeCodeForTokens(code, client);
@@ -163,13 +203,7 @@ export async function googleAuthStart() {
     const message = error instanceof GoogleClientError ? error.message : 'Google 로그인을 완료하지 못했어요. 다시 시도해 주세요.';
     _authUpdateCallback?.(message);
     return {success: false, error: message};
-  } finally {
-    clearTimeout(timer);
-    for (const off of listeners) {
-      try { await off(); } catch { console.warn('[OAuth] 콜백 정리를 완료하지 못했습니다.'); }
-    }
-    authPending = false;
-  }
+  } finally { authPending = false; }
 }
 
 /* Tauri v2: check → download (서명 검증 포함) → 저장 → install. */
@@ -222,6 +256,7 @@ async function closeUpdateResource(rid) {
 }
 
 function hasUnsavedDraft() {
+  if (dashboardActions.hasPendingTodo?.() || dashboardActions.weekplanDraftDate?.()) return true;
   const settings = document.getElementById('settingsOverlay');
   if (settings?.hasAttribute('aria-busy')) return true;
   if (settings?.classList.contains('sp-open')) {
@@ -242,6 +277,8 @@ function hasUnsavedDraft() {
 function updateFailure(error, phase) {
   const message = String(error?.message ?? error);
   if (phase === 'draft') {
+    const day = dashboardActions.weekplanDraftDate?.();
+    if (day) return {code:'draft',message:'주간 계획표 '+day+'의 할 일을 추가하거나 입력을 지운 뒤 업데이트를 다시 확인해 주세요.'};
     return {code: 'draft', message: '작성 중인 내용을 저장하고 설정에서 업데이트를 다시 확인해 주세요.'};
   }
   if (phase === 'saving') {

@@ -22,6 +22,7 @@ export const STATE_TMP = 'dashboard-state.json.tmp';
 export const BACKUP_COUNT = 5;
 
 const WIDGET_DEFAULTS = {
+  weekplan: { w: 10, h: 5, minW: 4, minH: 4 },
   calendar: { w: 4, h: 4, minW: 3, minH: 3 },
   drive: { w: 3, h: 3, minW: 3, minH: 2 },
   todo: { w: 3, h: 3, minW: 3, minH: 2 },
@@ -38,19 +39,22 @@ const WIDGET_DEFAULTS = {
 };
 
 const TYPE_ORDER = {
+  weekplan: 13,
   calendar: 0, drive: 1, todo: 2, gsheets: 3, gslides: 4, gdocs: 5, category: 6,
   clock: 7, sticky: 8, pomodoro: 9, dday: 10, weather: 11, gemini: 12,
 };
 
 const TYPE_PREFIX = {
+  weekplan: 'week',
   calendar: 'cal', drive: 'wk', todo: 'memo', gsheets: 'sht', gslides: 'sld', gdocs: 'gdoc',
   category: 'cat', clock: 'clock', sticky: 'note', pomodoro: 'pomo', dday: 'dday',
   weather: 'wx', gemini: 'ai',
 };
 
 const WIDGET_TITLES = {
+  weekplan: '주간 계획표',
   calendar: '내 캘린더',
-  drive: 'Weekly Plan',
+  drive: '앨범',
   todo: '메모 · 할 일',
   gsheets: 'Google Sheets',
   gslides: 'Google Slides',
@@ -97,7 +101,9 @@ function enrichWidget(widget) {
   const minH = d.minH;
   let w = Math.max(widget.w ?? d.w, minW);
   const h = Math.max(widget.h ?? d.h, minH);
-  const title = widget.title || WIDGET_TITLES[widget.type] || widget.id;
+  // Keep legacy IDs, folders, custom titles and positions intact across upgrades.
+  const title = widget.type === 'drive' && widget.title === 'Weekly Plan'
+    ? WIDGET_TITLES.drive : widget.title || WIDGET_TITLES[widget.type] || widget.id;
   return {
     ...widget,
     title,
@@ -218,7 +224,7 @@ export function seedDefaultWidgets(state) {
     {
       id: 'wk-1',
       type: 'drive',
-      title: 'Weekly Plan',
+      title: WIDGET_TITLES.drive,
       source: { folderId: '' },
       x: 6, y: 5, w: 3, h: 4,
     },
@@ -318,7 +324,7 @@ export function buildStateFromLocalStorage(snapshot, options = {}) {
   base.settings.calAlarms = parseJsonSafe(calAlarmsRaw, {});
 
   const driveWeeklyId = snapshotGet(snapshot, 'driveWeeklyId') || '';
-  const weeklyTitle = snapshotGet(snapshot, 'weeklyPlanTitle') || 'Weekly Plan';
+  const weeklyTitle = snapshotGet(snapshot, 'weeklyPlanTitle') || WIDGET_TITLES.drive;
   const gtasksListId = snapshotGet(snapshot, 'gtasksListId') || '';
   const todos = parseJsonSafe(snapshotGet(snapshot, 'appTodos'), []);
   const cats = parseJsonSafe(snapshotGet(snapshot, 'appCats'), []);
@@ -701,6 +707,7 @@ export function generateWidgetId(type, widgets) {
 export function createWidget(type, widgets) {
   const id = generateWidgetId(type, widgets);
   const base = { id, type };
+  if (type === 'weekplan') return { ...base, title: WIDGET_TITLES.weekplan };
   if (type === 'calendar') {
     return { ...base, title: WIDGET_TITLES.calendar, source: { calendarIds: ['primary'], calendarId: 'primary' } };
   }

@@ -78,7 +78,7 @@ export async function verifyCardFit(page) {
   assert.deepEqual(sprite,[1152,720,40]);
   await page.screenshot({path:'Context/qa-chrome/picker.png'});
   await page.keyboard.press('Escape');
-  for(const type of ['clock','dday','pomodoro','sticky','weather','gslides','gdocs']){
+  for(const type of ['clock','dday','pomodoro','sticky','weather','gslides','gdocs','weekplan']){
     await page.locator('#quickAdd').click();
     await page.locator('.widget-type-opt[data-widget-type="'+type+'"]').click();
     await page.locator('.widget-cell[data-widget-type="'+type+'"]').first().waitFor({state:'attached'});
@@ -89,6 +89,7 @@ export async function verifyCardFit(page) {
     await page.evaluate(async value=>(await import('./js/display.js')).applyScale(value),scale);
     for(const [width,height] of sizes){
       await page.setViewportSize({width,height});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
       await page.waitForTimeout(180);
       const issues=await page.evaluate(()=>{
         const problems=[];
@@ -119,5 +120,5 @@ export async function verifyCardFit(page) {
   await writeFile('Context/qa-chrome/card-fit.json',JSON.stringify(checks,null,2));
   const failures=[...new Set(checks.flatMap(x=>x.issues))];
   assert.deepEqual(failures,[]);
-  console.log('PASS 13 widget types / 48 size-scale cases / keyboard / duplicate note / file, link and task art');
+  console.log('PASS 14 widget types / 48 size-scale cases / keyboard / duplicate note / file, link and task art');
 }

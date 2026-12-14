@@ -97,7 +97,7 @@ async function launch() {
   });
   await page.waitForFunction(() => window.__dashReady === true);
   assert.equal(await page.evaluate(() => window.__TAURI__.app.getIdentifier()), 'com.work.dashboard.quality');
-  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '4.1.0');
+  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '4.2.0');
   return { browser, page };
 }
 
@@ -505,12 +505,27 @@ try {
   await until(async ()=>(await readState()).widgets.some(w=>w.id==='todo-1' && w.h===3),'resize widget');
   evidence.resizedWidget=true;
   await verifyWidgets(p, {cells, snap, readState, until, evidence});
+  const planDate=await p.locator('.wp-day').nth(2).getAttribute('data-date');
+  await p.locator('.wp-day .wp-add').nth(2).click();
+  await p.locator('.wp-target').selectOption('todo-1');
+  await p.locator('.wp-input').fill('주간 마감 점검');
+  await p.locator('.wp-input').press('Enter');
+  await p.locator('#todoList_todo-1 .todo-item').filter({hasText:'주간 마감 점검'}).waitFor();
+  await until(async ()=>(await readState()).widgets.find(w=>w.id==='todo-1').items
+    .some(t=>t.text==='주간 마감 점검' && t.due===planDate),'weekplan dated task');
+  await p.locator('.wp-back').click();
   await decorate(p,p.locator('.local-widget[data-widget-type=sticky] .diary-trigger').last(),'coffee','apricot');
   await until(async ()=>(await readState()).widgets.some(w=>w.type==='sticky' && w.sticker==='diary:coffee:apricot'),'sticky art');
   await quit(third);
   const fourth=await launch();
   await fourth.page.locator('.local-sticky-text').first().waitFor({state:'attached'});
   assert.equal(await fourth.page.locator('.local-sticky-text').last().inputValue(),'스티키 메모 점검');
+  await fourth.page.locator('.wp-undated').filter({hasText:'스티키 메모 점검'}).first().waitFor();
+  assert.equal(await fourth.page.locator('.wp-day').count(),5);
+  await fourth.page.locator('.wp-day').nth(2).locator('.wp-open').click();
+  await fourth.page.locator('.wp-task').filter({hasText:'주간 마감 점검'}).waitFor();
+  assert.equal(await fourth.page.locator('#todoList_todo-1 .todo-item').filter({hasText:'주간 마감 점검'}).locator('time').getAttribute('datetime'),planDate);
+  assert.equal(await fourth.page.locator('.album-card .album-pick').count(),2);
   assert.ok((await readState()).widgets.some(w=>w.id==='todo-1' && w.h===3));
   await fourth.page.locator('.local-widget[data-widget-type=sticky] .diary-sticker[data-art=coffee]').last().waitFor({state:'attached'});
   await quit(fourth);

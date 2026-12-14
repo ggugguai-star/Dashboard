@@ -19,13 +19,19 @@ export async function verifyWidgets(p, {cells, snap, readState, until, evidence}
   await card('gsheets').locator('.connect-action').click();
   await p.locator('#sppane-google.sp-pane-active').waitFor();
   await click('.sp-close');
-  await card('drive').locator('.connect-action').click();
+  await card('drive').locator('.album-pick').click();
+  await p.locator('#sppane-google.sp-pane-active').waitFor();
+  await click('.sp-close');
+  await settings('drive');
+  assert.equal(await p.locator('#wsfAlbumMode').inputValue(),'photos');
+  await p.locator('#wsfAlbumMode').selectOption('drive');
   await p.locator('#wsfFolder').waitFor();
   await click('#widgetSourceCancel');
   await click('#quickAdd');
   await snap(p,'09-picker');
   const types = await p.locator('#widgetTypePicker .widget-type-opt').evaluateAll(rows=>rows.map(e=>e.dataset.widgetType));
-  assert.equal(new Set(types).size,13);
+  assert.equal(new Set(types).size,14);
+  assert.ok(types.includes('weekplan'));
   await click('#widgetTypeCancel');
   evidence.added = [];
   for (const type of types) {
@@ -64,6 +70,12 @@ export async function verifyWidgets(p, {cells, snap, readState, until, evidence}
   await pomo.locator('.local-pomo-btns button').last().click();
   await pomo.locator('.local-pomo-time').filter({hasText:'15:00'}).waitFor();
   await card('sticky').locator('textarea').fill('스티키 메모 점검');
+  const week=card('weekplan');
+  assert.equal(await week.locator('.wp-day').count(),5);
+  await week.locator('.wp-undated').click();
+  await week.locator('.wp-detail').filter({hasText:'스티키 메모 점검'}).waitFor();
+  await week.locator('.wp-back').click();
+  evidence.weekplan=true;
   await until(async ()=>(await readState()).widgets.some(w=>w.text==='스티키 메모 점검'),'sticky persistence');
   await settings('weather');
   await p.locator('#wsfWeatherLoc').waitFor();
@@ -75,10 +87,10 @@ export async function verifyWidgets(p, {cells, snap, readState, until, evidence}
   const del=p.locator('.sp-widget-row[data-widget-id="'+extra+'"] .del');
   await del.click();
   await click('#confirmChange [value=cancel]');
-  assert.equal(await p.locator(cells).count(),20);
+  assert.equal(await p.locator(cells).count(),7+types.length);
   await del.click();
   await click('#confirmChange [value=accept]');
-  await until(async ()=>(await readState()).widgets.length===19,'confirmed deletion');
+  await until(async ()=>(await readState()).widgets.length===7+types.length-1,'confirmed deletion');
   await click('.sp-close');
   evidence.localWidgets = true;
 }

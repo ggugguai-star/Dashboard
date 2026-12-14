@@ -15,7 +15,7 @@ import { saveState } from "../store.js";
 import { isAuthenticated } from "../token-store.js";
 import { isContentSyncPaused } from "../widget-grid.js";
 import { icon as desktopIcon } from "./desktop.js";
-import { validDate } from "./planner.js";
+import { localDate, validDate } from "./planner.js";
 import { tasksCreateTask, tasksDeleteTask, tasksPatchTask } from "../google-api.js";
 import { _todoWidgetListId, buildEventMap, syncGcalToWindow } from "./google-sync.js";
 
@@ -40,7 +40,7 @@ export function syncWidgetAnchors(state){
     } else if (w.type === 'gemini') {
       pool.appendChild(dashboardActions.createGeminiWidgetNode(w));
     } else if (w.type === 'clock' || w.type === 'sticky' || w.type === 'pomodoro'
-      || w.type === 'dday' || w.type === 'weather') {
+      || w.type === 'dday' || w.type === 'weather' || w.type === 'weekplan') {
       pool.appendChild(dashboardActions.createLocalWidgetNode(w));
     }
   }
@@ -55,8 +55,10 @@ export function syncWidgetAnchors(state){
 
 export function initCalWidgetState(widgetId, widget){
   const n = new Date();
-  if (!_calWidgetState.has(widgetId)) {
+  const sources = JSON.stringify(widget?.source?.calendarIds || [widget?.source?.calendarId || 'primary']);
+  if (_calWidgetState.get(widgetId)?.sources !== sources) {
     _calWidgetState.set(widgetId, {
+      sources,
       CY: n.getFullYear(),
       CM: n.getMonth(),
       CS: n.getDate(),
@@ -184,6 +186,7 @@ export async function savePcEvent(ev, remove = false) {
   const events = before.filter(row => row.id !== ev.id);
   if (!remove) events.push(ev);
   await saveEventSetting('localEvents', events);
+  dashboardActions.refreshWeekplans?.();
   return {id:ev.id};
 }
 
@@ -220,6 +223,8 @@ export function renderCalForWidget(widgetId){
   const grid = document.getElementById(`calDates_${widgetId}`);
   const box = document.getElementById(`calEvBox_${widgetId}`);
   if (!grid || !box) return;
+  // A pending resize or sync can arrive between arrow navigation and Enter.
+  const restoreFocus = grid.contains(document.activeElement);
   animateMonth(grid, st.CY * 12 + st.CM);
   if (titleEl) titleEl.textContent = `${st.CY}년 ${st.CM + 1}월`;
   grid.innerHTML = '';
@@ -238,6 +243,7 @@ export function renderCalForWidget(widgetId){
     _appendCalDayCell(grid, widgetId, st, d, { isOther: true, year: st.CY, month: st.CM + 1, day: d });
   }
   renderCalEventsForWidget(widgetId, st.CS);
+  if (restoreFocus) grid.querySelector('.cday.sel')?.focus({preventScroll:true});
 }
 
 function renderCalEventsForWidget(widgetId, day){
@@ -327,7 +333,11 @@ async function syncCalendarForWidget(widgetId){
   const to = new Date(st.CY, st.CM + 2, 1);
   if (!await isAuthenticated() || st.request !== request) return false;
   const result = await fetchWidgetCalendarEvents(w, from.toISOString(), to.toISOString());
-  if (!result || st.request !== request || result.error) return false;
+  if (!result || st.request !== request) return false;
+  st.syncError = !!result.error;
+  dashboardActions.refreshWeekplans?.();
+  if (result.error) return false;
+  st.coverage = {from:localDate(from), until:localDate(to)};
   st.stickerScopes = result.stickerScopes;
   st.events = buildEventMap(result.events, result.colorMap, from, to);
   renderCalForWidget(widgetId);
@@ -351,6 +361,7 @@ export async function syncAllCalendarWidgets(){
 }
 
 export function renderTodoListForWidget(widgetId){
+  dashboardActions.refreshWeekplans?.();
   const w = sessionState._widgetGridState?.widgets?.find((x) => x.id === widgetId);
   const list = document.getElementById(`todoList_${widgetId}`);
   if (!w || !list) return;
@@ -375,6 +386,13 @@ export function renderTodoListForWidget(widgetId){
     const txt = document.createElement('div');
     txt.className = 'todo-txt';
     txt.textContent = item.text;
+    if (validDate(item.due) && !txt.textContent.includes(item.due)) {
+      const due = document.createElement('time');
+      due.dateTime = item.due;
+      due.title = '마감일 ' + item.due;
+      due.textContent = item.due.slice(5).replace('-', '/');
+      txt.prepend(due);
+    }
     const bell = document.createElement('button');
     bell.className = 'todo-bell' + (item.alarmDT ? ' bell-on' : '');
     bell.title = item.alarmDT ? '알림 설정됨 — 클릭해서 변경' : '알림 설정';
@@ -434,40 +452,92 @@ export async function addTodoItemForWidget(widgetId){
     }
     date = dates[0];
   }
+  const pending = createTodoForWidget(widgetId,text,date);
   delete inp.dataset.planDate;
-  if (!Array.isArray(w.items)) w.items = [];
-  const newItem = { id: Date.now(), text, done: false, alarmDT: '', due: date || '', completedAt: '' };
-  w.items.push(newItem);
   inp.value = '';
+  if (!await pending && !inp.value) {
+    inp.value = text;
+    if (date) inp.dataset.planDate = date;
+  }
+}
+
+// Both entry points use the same item and list. Never overwrite a draft in
+// another widget to pass a date to the Tasks API.
+export async function createTodoForWidget(widgetId, title, date) {
+  const text = title.trim();
+  const state = sessionState._widgetGridState;
+  const w = state?.widgets.find(x=>x.id===widgetId && x.type==='todo');
+  if (!w || !text || (date && !validDate(date))) return false;
+  if (!Array.isArray(w.items)) w.items = [];
+  let id = Date.now();
+  while (w.items.some(item=>item.id===id)) id++;
+  const newItem = { id, text, done: false, alarmDT: '', due: date || '', completedAt: '' };
+  w.items.push(newItem);
+  const key = JSON.stringify([widgetId,id]);
+  creatingTasks.add(key);
+  try { return await persistNewTodo(state,w,newItem); }
+  finally { creatingTasks.delete(key); }
+}
+
+const creatingTasks = new Set();
+
+export function hasPendingTodo() {
+  return creatingTasks.size > 0;
+}
+
+async function persistNewTodo(state, w, newItem) {
+  const widgetId = w.id;
+  const {id,text,due:date} = newItem;
   const listId = _todoWidgetListId(w);
+  const session = _gcalCache;
+  try {
+    await saveState(state, {immediate:true});
+  } catch {
+    w.items = w.items.filter(t=>t.id!==id);
+    renderTodoListForWidget(widgetId);
+    showDiaryToast('할 일을 저장하지 못했어요. 다시 시도해 주세요.');
+    return false;
+  }
   if (listId) {
-    const session = _gcalCache;
-    const result = await tasksCreateTask(listId, { title: text, date });
-    if (session !== _gcalCache) return;
+    const before = sessionState._widgetGridState?.widgets.find(x=>x.id===widgetId);
+    if (session !== _gcalCache || !before?.items?.some(t=>t.id===id) || listId!==_todoWidgetListId(before)) {
+      renderTodoListForWidget(widgetId);
+      return id;
+    }
+    const result = await tasksCreateTask(listId, { title: text, date }).catch(()=>null);
+    if (session !== _gcalCache) return id;
     const current = sessionState._widgetGridState?.widgets?.find(x => x.id === widgetId);
     const row = current?.items?.find(t => t.id === newItem.id);
-    if (!row || listId !== _todoWidgetListId(current)) return;
+    if (!row || listId !== _todoWidgetListId(current)) return id;
     if (result?.id) {
       row.taskId = result.id;
       row.taskListId = listId;
       current.items = current.items.filter(t => t === row || t.taskId !== result.id);
+      await saveState(sessionState._widgetGridState, {immediate:true}).catch(()=>
+        showDiaryToast('Google Tasks에 추가했지만 이 PC에 연결 정보를 저장하지 못했어요.',6000));
     } else {
       showDiaryToast('Google Tasks에 추가하지 못해 이 PC에만 저장했어요. 연결과 권한을 확인하세요.',6000);
     }
   }
   renderTodoListForWidget(widgetId);
-  await saveState(sessionState._widgetGridState, { immediate: true });
+  const list = document.getElementById('todoList_'+widgetId);
+  if (list) list.scrollTop = list.scrollHeight;
+  return newItem.id;
 }
 
 const pendingTasks = new Set();
 
 // Google이 변경을 확인하기 전에는 체크 상태와 원본 항목을 유지한다.
 async function changeTodo(widgetId, itemId, remove) {
+  if (creatingTasks.has(JSON.stringify([widgetId,itemId]))) {
+    showDiaryToast('할 일을 저장하는 중이에요. 저장이 끝나면 다시 시도해 주세요.');
+    return;
+  }
   const findWidget = () => sessionState._widgetGridState?.widgets?.find(w => w.id === widgetId);
   const w = findWidget();
   const item = w?.items?.find(t => t.id === itemId);
   if (!item) return;
-  const key = JSON.stringify([widgetId, itemId]);
+  const key = item.taskId ? JSON.stringify(['google',item.taskListId,item.taskId]) : JSON.stringify([widgetId, itemId]);
   if (pendingTasks.has(key)) return;
   pendingTasks.add(key);
   const done = !item.done;
@@ -492,9 +562,15 @@ async function changeTodo(widgetId, itemId, remove) {
     const current = findWidget();
     const row = current?.items?.find(t => t.id === itemId && t.taskListId === item.taskListId);
     if (!row) return;
-    if (remove) current.items = current.items.filter(t => t !== row);
-    else Object.assign(row, {done, completedAt});
-    renderTodoListForWidget(widgetId);
+    for (const target of sessionState._widgetGridState.widgets) {
+      if (target.type !== 'todo') continue;
+      const match = target===current ? row : item.taskId && target.items?.find(t=>
+        t.taskListId===item.taskListId && t.taskId===item.taskId);
+      if (!match) continue;
+      if (remove) target.items = target.items.filter(t => t !== match);
+      else Object.assign(match, {done, completedAt});
+      renderTodoListForWidget(target.id);
+    }
     await saveState(sessionState._widgetGridState);
   } catch {
     showDiaryToast('할 일 변경을 저장하지 못했습니다. 다시 동기화해 주세요.');
@@ -503,7 +579,7 @@ async function changeTodo(widgetId, itemId, remove) {
   }
 }
 
-function toggleTodoItemForWidget(widgetId, itemId){
+export function toggleTodoItemForWidget(widgetId, itemId){
   return changeTodo(widgetId, itemId, false);
 }
 

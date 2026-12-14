@@ -1,0 +1,141 @@
+/* Empty albums keep their setup action visible, even without a pointer. */
+.album-card [hidden], .album-viewer [hidden], .album-confirmation [hidden] { display:none!important }
+.album-card .ch { flex:none }
+.album-card .ch .album-pick span { display:none }
+.album-btn {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; gap:6px;
+  min-height:28px; padding:0 12px; border:0; border-radius:var(--radius-pill);
+  font:620 13px/1.3 var(--font-sans); background:var(--soft); color:var(--text2);
+}
+.album-card .ch .album-btn {
+  width:26px; min-height:26px; border-radius:8px; padding:0; background:transparent;
+}
+.album-card .ch .album-play { color:var(--indigo); background:var(--primary-soft) }
+.album-card .album-btn .ui-ico { width:16px; height:16px }
+.album-card .album-play .ui-ico { fill:currentColor; stroke-width:2.5; width:15px; height:15px }
+.album-count {
+  flex:none; font:600 12px/1.25 var(--font-sans); color:var(--text3);
+  font-variant-numeric:tabular-nums; white-space:nowrap;
+}
+.album-frame {
+  flex:1; min-height:0; overflow:hidden; margin:8px; isolation:isolate;
+  border-radius:var(--radius-sm); background:var(--bg-base);
+}
+.album-open, .album-photo, .album-empty, .album-wait {
+  position:absolute; inset:0; width:100%; height:100%; border:0; padding:0;
+}
+.album-open {
+  display:block; cursor:zoom-in; border-radius:inherit; overflow:hidden;
+  background:var(--bg-base);
+}
+.album-open:focus-visible { outline-offset:-4px }
+.album-photo { object-fit:cover }
+.album-viewer .album-photo { object-fit:contain }
+.album-prev, .album-next, .album-close {
+  position:absolute; top:calc(50% - 16px); width:32px; height:32px; padding:0;
+  background:var(--glass-highlight); color:var(--ink); border:1px solid var(--glass-stroke);
+  box-shadow:var(--shadow-sm); backdrop-filter:blur(12px);
+}
+.album-prev { left:10px }
+.album-next { right:10px }
+
+/* Keep the picture stationary as its controls fade in and out. */
+.widget-cell:has(> .album-filled) { border-width:0 }
+.album-filled .album-frame { margin:0; border-radius:inherit }
+.widget-cell > .album-filled.gc .ch {
+  position:absolute; z-index:2; inset:6px 6px auto;
+  padding:7px 10px!important; min-height:40px; box-sizing:border-box;
+  border:1px solid var(--glass-stroke); border-radius:var(--radius-sm);
+  background:var(--glass-highlight); backdrop-filter:blur(14px) saturate(150%);
+  box-shadow:var(--shadow-sm);
+}
+/* The grid owns the upper right corner while editing. */
+.widget-cell:has(> .widget-edit-actions) > .album-filled.gc .ch { inset:auto 6px 6px }
+.album-filled:has(.album-wait:not([hidden])) :is(.ch,.album-prev,.album-next) { visibility:hidden }
+@media (hover:hover) and (pointer:fine) {
+  /* :focus-visible keeps Tab navigation usable without pinning a clicked button. */
+  .album-filled:not(:hover, .widget-cell:hover > *, :has(:focus-visible)) :is(.ch,.album-prev,.album-next) {
+    opacity:0; pointer-events:none;
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .album-card.album-filled :is(.ch,.album-prev,.album-next) {
+    transition:opacity var(--dur-fast) var(--ease-soft);
+  }
+}
+.album-empty, .album-wait {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:9px; padding:6px; box-sizing:border-box; text-align:center; color:var(--text2);
+  background:radial-gradient(85% 110% at 3% 0%,var(--pastel-sky),transparent),
+             radial-gradient(80% 110% at 100% 100%,var(--pastel-peach),transparent),var(--bg-base);
+}
+.album-wait { background:var(--glass-highlight); backdrop-filter:blur(12px); font-size:13px }
+.album-status { overflow:auto; word-break:keep-all; overflow-wrap:anywhere }
+.album-hint { font-size:12px; line-height:1.25 }
+.album-empty .album-pick, .album-confirmation .album-confirm {
+  padding:0 15px; min-height:34px; background:var(--indigo); color:var(--text-on-primary);
+  box-shadow:var(--shadow-sm);
+}
+/* Two small prints, drawn entirely from the dashboard's pastel palette. */
+.album-print {
+  position:relative; width:68px; height:60px; flex:none; margin-bottom:7px;
+  background:var(--pastel-blush); border-radius:7px; transform:rotate(-12deg) translateX(-6px);
+  border:4px solid var(--bg-elevated); box-shadow:var(--shadow-md); box-sizing:border-box;
+}
+.album-print i {
+  position:absolute; inset:-4px -5px -4px -4px; transform:rotate(20deg) translate(12px,-3px);
+  background:radial-gradient(circle at 74% 26%,var(--pastel-butter) 0 12%,transparent 13%),
+             linear-gradient(145deg,transparent 57%,var(--mint) 58%),
+             linear-gradient(40deg,var(--lavender) 39%,transparent 40%),
+             linear-gradient(var(--sky),var(--pastel-sky));
+  border:4px solid var(--bg-elevated); border-bottom-width:11px;
+  border-radius:7px; box-shadow:var(--shadow-md);
+}
+@container dashboard-card (width < 290px) {
+  .widget-cell>.album-card.gc .ch { gap:4px!important; padding-inline:8px!important }
+  .album-card .ch .album-btn { width:24px }
+  .album-card .album-count { font-size:11px }
+}
+@container dashboard-card (width < 250px) {
+  .widget-cell>.album-filled.gc .ch .ch-icon { display:none }
+}
+@container dashboard-card (height < 220px) {
+  .album-frame { margin:4px 6px 6px }
+  .album-print { display:none }
+  .album-empty, .album-wait { gap:6px }
+  .album-empty .album-pick { min-height:30px; font-size:12px }
+  .album-hint { font-size:11px }
+  .album-card .album-prev, .album-card .album-next { width:26px; height:26px; top:calc(50% - 13px) }
+  .album-card .album-prev { left:6px }
+  .album-card .album-next { right:6px }
+}
+.album-viewer, .album-confirmation {
+  margin:auto; padding:0; border:1px solid var(--glass-stroke); border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-lg); background:var(--bg-elevated); color:var(--ink);
+  max-width:calc(100vw - 32px); max-height:calc(100vh - 32px);
+}
+.album-viewer::backdrop, .album-confirmation::backdrop {
+  background:color-mix(in srgb,var(--ink) 36%,transparent); backdrop-filter:blur(8px);
+}
+.album-viewer { width:92vw; height:91vh; overflow:hidden; background:var(--bg-base) }
+.album-close { top:14px; right:14px }
+.album-viewer .album-count {
+  position:absolute; bottom:15px; left:50%; transform:translateX(-50%);
+  background:var(--glass-highlight); border-radius:var(--radius-pill);
+  padding:6px 14px; font-size:14px; color:var(--ink);
+}
+.album-confirmation { padding:24px; box-sizing:border-box; word-break:keep-all }
+.album-confirmation h2 { font-size:18px; margin:0 }
+.album-confirmation p { font-size:14px; margin:7px 0 22px; color:var(--text2) }
+.album-confirmation form { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end }
+@media (hover:hover) and (pointer:fine) {
+  .album-card .ch .album-btn:hover, .album-btn:hover { background:var(--primary-soft); color:var(--indigo) }
+  .album-empty .album-pick:hover, .album-confirmation .album-confirm:hover {
+    background:var(--primary-press); color:var(--text-on-primary);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .album-viewer[open], .album-confirmation[open], .album-open:not([hidden]) {
+    animation:desk-in var(--dur-fast) var(--ease-soft);
+  }
+}

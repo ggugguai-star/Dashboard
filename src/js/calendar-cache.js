@@ -19,8 +19,11 @@ export function clearCalendarSession() {
   _gcalCache = createGoogleCache();
   for (const st of _calWidgetState.values()) {
     st.events = {};
+    st.coverage = null;
+    st.syncError = false;
     st.stickerScopes = null;
   }
+  dashboardActions.refreshWeekplans?.();
 }
 
 // 'primary'와 실제 기본 캘린더 ID를 통일한다. 설정에 계정 주소를 추가로 남기지 않는다.

@@ -1,4 +1,6 @@
-import { renderAllTodoWidgets, renderCalForWidget, syncAllCalendarWidgets } from "./js/agenda.js";
+import { createTodoForWidget, hasPendingTodo, renderAllTodoWidgets, renderCalForWidget, syncAllCalendarWidgets, toggleTodoItemForWidget } from "./js/agenda.js";
+import { refreshWeekplans, weekplanDraftDate } from "./js/weekplan-card.js";
+import { syncAlbums } from "./js/album.js";
 import {
   checkForUpdates,
   focusWindow,
@@ -191,6 +193,10 @@ import { createLocalWidgetNode } from "./js/local-cards.js";
 
 // Bind callbacks between features before installing any event listeners.
 Object.assign(dashboardActions, {
+  addWidgetByType,
+  createTodoForWidget,
+  hasPendingTodo,
+  weekplanDraftDate,
   _bindBackupUiOnce,
   _bindTopbarMenuOnce,
   _cloneCalendarAnchor,
@@ -224,6 +230,9 @@ Object.assign(dashboardActions, {
   openWidgetSourceDialog,
   openWidgetTypePicker,
   renderAllTodoWidgets,
+  refreshWeekplans,
+  syncAlbums,
+  toggleTodoItemForWidget,
   saveCalAlarms,
   setDeviceKey,
   setupTauriFileDrop,

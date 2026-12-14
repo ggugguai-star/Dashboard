@@ -171,6 +171,7 @@ export async function updateGoogleChip(authenticated) {
 
   if (!authenticated) {
     sessionState._googleProfileCache = null;
+    dashboardActions.syncAlbums?.();
     userEl.classList.add('is-offline');
     userEl.title = 'Google 미연결 — 설정에서 연결하세요';
     if (avatar) {
@@ -191,6 +192,7 @@ export async function updateGoogleChip(authenticated) {
     const profile = await fetchGoogleUserProfile();
     if (cache !== _gcalCache || userEl.classList.contains('is-offline')) return;
     sessionState._googleProfileCache = profile;
+    dashboardActions.syncAlbums?.();
   }
   const profile = sessionState._googleProfileCache;
   const display = profile?.name || profile?.email || 'Google 연결됨';

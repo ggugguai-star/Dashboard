@@ -114,7 +114,7 @@ async function loadDriveFileListForWidget(widgetId, folderId, current) {
   const listEl = document.getElementById(`driveFileList_${widgetId}`);
   if (!listEl) return;
   if (!folderId) {
-    connectCard(listEl,'folder-open','주간 계획 한눈에 보기','Drive 폴더의 사진과 파일을 모아 보세요.','폴더 설정', () => dashboardActions.openWidgetSourceDialog(widgetId));
+    connectCard(listEl,'folder-open','Drive 폴더 연결','Drive 폴더의 사진과 파일을 모아 보세요.','폴더 설정', () => dashboardActions.openWidgetSourceDialog(widgetId));
     return;
   }
   listEl.innerHTML = '<div class="db-loading">⏳ 로딩 중...</div>';
@@ -258,7 +258,7 @@ export async function syncAllDriveWidgets({force = false} = {}){
   if (isContentSyncPaused() || !sessionState._widgetGridState) return false;
   if (force) sessionState.driveImgCache = {};
   let ok = true;
-  for (const w of sessionState._widgetGridState.widgets.filter(w => w.type === 'drive')) {
+  for (const w of sessionState._widgetGridState.widgets.filter(w => w.type === 'drive' && w.source?.mode === 'drive')) {
     if (!await refreshDrive(w.id, w.source?.folderId || '', false)) ok = false;
   }
   return ok;

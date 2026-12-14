@@ -1,4 +1,5 @@
 import { computeDday, formatPomoTime } from "../local-widgets.js";
+import { mountWeekplans, refreshWeekplans } from "./weekplan-card.js";
 import { dashboardActions, sessionState } from "./session.js";
 import { saveState } from "../store.js";
 import {
@@ -385,6 +386,7 @@ function bindStickyWidget(w){
   ta.oninput = () => {
     const active = sessionState._widgetGridState?.widgets.find(item => item.id === w.id);
     if (active) active.text = ta.value;
+    refreshWeekplans();
     const prev = _stickySaveTimers.get(w.id);
     if (prev) clearTimeout(prev);
     _stickySaveTimers.set(w.id, setTimeout(() => {
@@ -548,6 +550,7 @@ function stopLocalWidgetTimers(){
 
 export function initLocalWidgetRuntimes(state){
   stopLocalWidgetTimers();
+  mountWeekplans();
   const widgets = state?.widgets || [];
   for (const w of widgets) {
     if (w.type === 'clock') renderClockWidget(w);

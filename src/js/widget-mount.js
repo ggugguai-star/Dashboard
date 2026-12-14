@@ -1,4 +1,5 @@
 import { exitEditMode, isContentSyncPaused, isEditMode } from "../widget-grid.js";
+import { createAlbumCard } from "./album.js";
 import { getDriveImageData, listDriveImages } from "../google-api.js";
 import { dashboardActions, sessionState } from "./session.js";
 import { saveState } from "../store.js";
@@ -15,6 +16,7 @@ import {
   renderBrandIcon,
   renderIcon,
   renderWpEmptyIcon,
+  widgetArtwork,
 } from "./widget-icons.js";
 import {
   addTodoItemForWidget,
@@ -343,6 +345,7 @@ export function _cloneCalendarAnchor(widget){
 }
 
 export function _cloneDriveAnchor(widget){
+  if (widget.source?.mode !== 'drive') return createAlbumCard(widget);
   const tpl = _getAnchorTemplate('drive');
   if (!tpl) return null;
   const node = tpl.cloneNode(true);
@@ -352,7 +355,7 @@ export function _cloneDriveAnchor(widget){
   const titleEl = node.querySelector('.ch-title');
   if (titleEl) {
     titleEl.id = `driveTitle_${sid}`;
-    titleEl.textContent = widget.title || 'Weekly Plan';
+    titleEl.textContent = widget.title || '앨범';
   }
   const mock = node.querySelector('.img-mock');
   if (mock) mock.id = `driveMock_${sid}`;
@@ -404,7 +407,7 @@ export function _cloneTodoAnchor(widget){
   if (clearBtn) clearBtn.onclick = () => clearDoneTodosForWidget(sid);
   const syncBtn = node.querySelector('.todo-sync-btn');
   if (syncBtn) syncBtn.onclick = () => syncGoogleTasks();
-  renderBrandIcon(node.querySelector('.ch-icon-gtask'), 'tasks', 18);
+  node.querySelector('.ch-icon-gtask')?.replaceChildren(widgetArtwork('todo'));
   _bindServiceIconClick(node.querySelector('.ch-icon-gtask'), openGoogleTasks);
   _appendChGear(node.querySelector('.ch'), sid);
   return node;
@@ -472,6 +475,7 @@ export function syncCatsToWidgetState(state) {
     w.driveRootId = cat.driveRootId ?? '';
     w.catType = cat.type ?? 'normal';
   });
+  dashboardActions.refreshWeekplans?.();
 }
 
 let _categoryUiRefreshQueued = false;

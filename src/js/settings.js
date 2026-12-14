@@ -156,7 +156,7 @@ export function renderSpWidgetList() {
     icon.className = 'sp-widget-row-icon';
     if (w.type === 'category') {
       renderIcon(icon, w.icon || SP_WIDGET_TYPE_ICONS.category, 20);
-    } else if (WIDGET_BRAND_ICON[w.type]) {
+    } else if (WIDGET_BRAND_ICON[w.type] && (w.type !== 'drive' || w.source?.mode === 'drive')) {
       renderIcon(icon, WIDGET_BRAND_ICON[w.type], 20);
     } else {
       icon.append(widgetArtwork(w.type) || SP_WIDGET_TYPE_ICONS[w.type] || '🧩');
@@ -216,7 +216,8 @@ async function spDeleteWidget(widgetId) {
   const w = sessionState._widgetGridState.widgets.find((x) => x.id === widgetId);
   if (!w) return;
   const label = w.title || SP_WIDGET_TYPE_LABELS[w.type] || widgetId;
-  if (!await confirmChange(`「${label}」 위젯을 삭제할까요?`)) return;
+  const note = w.type === 'drive' ? ' 이 PC에 보관한 앨범 사진도 지워지며 Google 포토 원본은 유지됩니다.' : '';
+  if (!await confirmChange(`「${label}」 위젯을 삭제할까요?` + note)) return;
   await dashboardActions.deleteWidgetById(widgetId, { confirm: false });
   renderSpWidgetList();
 }

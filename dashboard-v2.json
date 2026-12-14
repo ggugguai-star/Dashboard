@@ -1,11 +1,11 @@
 {
-  "version": "4.1.0",
-  "notes": "설정 → 화면에서 창 투명도를 0~70%로 조절하며 바로 확인할 수 있습니다. 작은 창의 화면 배치와 백업 복원, 업무비서 통합 검색을 개선했습니다.",
-  "pub_date": "2026-12-13T14:47:49.458Z",
+  "version": "4.2.0",
+  "notes": "주간 계획표에서 월~금 일정과 메모를 보고 날짜별로 할 일을 추가하세요. 기존 Weekly Plan은 Google 포토에서 고른 사진을 자동 또는 수동으로 넘기는 앨범으로 바뀝니다.",
+  "pub_date": "2026-12-14T01:15:23.518Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdW50NVBTWXhRTWhYclhyd0dKcEc4dytjTVZEYUo4UzM5eDJjQ1o1QjR6bExxQXBSK2V2TzFlTXc0TlJCRm1zeTJaRVhIZDVqck5sZnZEbVYxNFhLekEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTczMjY5CWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF80LjEuMF94NjQtc2V0dXAuZXhlCm1zQnVqMVU4UCtIc2hVbVRHRCs0WWZnZk1kY25GbVJXMW95bWZvejBNTk00RzY3bkpuR1BSN3V4VDdKWDFobjJyYjhENlZLT2RNL2phV1J5V2RjaERBPT0K",
-      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v4.1.0/dashboard_4.1.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdXZFMTBhVTMvUlp1RHpKTGhkZE9wV3JRREVGNm40WEY4OE05UXltck5xa08xZGFHN0p3a3FrTW8vRjRhMVdCSGJJczVNTkpmY2UraHV6eU14bnA1MFFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjEwOTIzCWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF80LjIuMF94NjQtc2V0dXAuZXhlCkVMM2FzOW1TS3VCN2tNaEFnOVJyMnovdDQ5UFpONlR3NjlSS3JEaEtUUlgzRjBkNnFoN1hHVDFEcWdQc1hnckd5RDdqaFhhZ0pYSXV4a01KUzVUeUNRPT0K",
+      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v4.2.0/dashboard_4.2.0_x64-setup.exe"
     }
   }
 }

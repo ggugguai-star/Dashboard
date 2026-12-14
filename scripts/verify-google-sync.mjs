@@ -171,6 +171,8 @@ try {
    await sync.initGoogleTasksSync();
    check('default-task-list',s._gtasksListId,'A');
    widget('drive').source.folderId='root';
+   widget('drive').source.mode='drive';
+   await manager._remountWidgetGridState();
    await widgets.doSync();
    check('sync-normal',toast(),'✅ 동기화 완료');
    // 일정 생성, 수정, 삭제, 거부, 수동 새로고침, 여러 페이지와 월 이동.
@@ -216,6 +218,29 @@ try {
    check('tasks-complete-read',[q.tasks.A[0].status,tasks()[0].done],['completed',true]);
    await clickTask('.todo-del','DELETE');await sync.syncGoogleTasks(false);
    check('tasks-delete-read',[q.tasks.A.length,tasks().length],[0,0]);
+   const created=q.calls['tasks-POST'];
+   const addPending=agenda.createTodoForWidget(wtodo,'다음 주 할 일','2027-01-01');
+   const editing=agenda.toggleTodoItemForWidget(wtodo,tasks()[0].id);
+   check('weekplan-wait-for-create',[agenda.hasPendingTodo(),tasks()[0].done],[true,false]);
+   await editing;
+   await addPending;
+   check('weekplan-create-finished',agenda.hasPendingTodo(),false);
+   await sync.syncGoogleTasks(true);
+   check('weekplan-create-one-dated-task',[q.calls['tasks-POST']-created,q.tasks.A[0]?.title,q.tasks.A[0]?.due,tasks().length,tasks()[0]?.due],
+     [1,'다음 주 할 일','2027-01-01T00:00:00.000Z',1,'2027-01-01']);
+   const twin={...structuredClone(widget('todo')),id:'same-tasks-list'};
+   s._widgetGridState.widgets.push(twin);
+   await agenda.toggleTodoItemForWidget(wtodo,tasks()[0].id);
+   check('weekplan-linked-duplicate-complete',[tasks()[0].done,twin.items[0].done],[true,true]);
+   await clickTask('.todo-del','DELETE');
+   await wait(()=>tasks().length===0);
+   check('weekplan-linked-duplicate-delete',twin.items.length,0);
+   s._widgetGridState.widgets.pop();
+   await sync.syncGoogleTasks(true);
+   deny('tasks-POST');resetToast();await agenda.createTodoForWidget(wtodo,'오프라인 할 일','2027-01-04');deny('tasks-POST',false);
+   await sync.syncGoogleTasks(true);
+   check('weekplan-create-offline',[tasks().length,tasks()[0]?.due,!!tasks()[0]?.taskId,!!toast()],[1,'2027-01-04',false,true]);
+   widget('todo').items=[];
    deny('tasks-POST');resetToast();await add('생성 실패');deny('tasks-POST',false);await sync.syncGoogleTasks(true);
    check('tasks-create-failure-notified-or-retried',[tasks().length,!!toast()||q.tasks.A.length===1],[1,true]);
    widget('todo').items=[];q.tasks.A=[task('a')];await sync.syncGoogleTasks(true);
@@ -347,12 +372,30 @@ try {
    check('local-completion-clock',!!Date.parse(tasks()[0].completedAt),true);
    await new Promise(r=>setTimeout(r,10));list().querySelector('.todo-chk').click();
    check('local-undo-completion-clock',tasks()[0].completedAt,'');
+   // A week outside the calendar's cache must not move the month selection.
+   const {weekdays}=await import('/js/weekplan.js');
+   const [monday,tuesday]=weekdays(today);
+   const [distant,nextDay]=weekdays(today,12);
+   const weekEvent=(start,end,summary)=>({id:start,summary,start:{date:start},end:{date:end}});
+   q.events=[weekEvent(monday,tuesday,'이번 주 동기화'),weekEvent(distant,nextDay,'멀리 있는 일정')];
+   const cal=agenda.getCalWidgetState(wcal);
+   cal.CY=y;cal.CM=m;cal.CS=d;
+   await fresh();
+   await manager.addWidgetByType('weekplan');
+   const weekText=()=>document.querySelector('.wp-grid')?.textContent || '';
+   await wait(()=>weekText().includes('이번 주 동기화'));
+   check('weekplan-synced-google-event',weekText().includes('멀리 있는 일정'),false);
+   for(let i=0;i<12;i++)document.querySelector('.wp-next').click();
+   await wait(()=>weekText().includes('멀리 있는 일정'));
+   check('weekplan-distant-week-keeps-calendar',[cal.CY,cal.CM,cal.CS,weekText().includes('이번 주 동기화')],[y,m,d,false]);
    // 재발급 도중 연결을 끊은 경우와 자격 증명 삭제 실패.
    q.auth.expiry_date=Date.now()-1000;
    let finishRefresh;
    window.fetch=async(url,opts)=>String(url).includes('oauth2.googleapis.com/token')?new Promise(resolve=>{finishRefresh=()=>resolve(Response.json({expires_in:3000,access_token:crypto.randomUUID()}))}):nativeFetch(url,opts);
    const waiting=api.getValidAccessToken();await wait(()=>!!finishRefresh);
    await account.doGoogleDisconnect();finishRefresh();await waiting;
+   await wait(()=>!weekText().includes('멀리 있는 일정'));
+   check('weekplan-disconnect-clears-remote',weekText().includes('멀리 있는 일정'),false);
    check('forget-stale-refresh',[!!q.auth,tasks().length,tasks()[0]?.id],[false,1,'local']);
    window.fetch=nativeFetch;q.auth=q.profile();await drive.driveRefreshForWidget(wdrive);await img().decode();
    q.clearFail=true;await account.doGoogleDisconnect();
@@ -366,7 +409,7 @@ try {
  });
  const report={version:config.version,mode:'Chrome isolated mock, synthetic account sample-user, in-memory IPC and HTTP, no network',chrome:browser.version(),total:result.rows.length,pass:result.rows.filter(x=>x.pass).length,fail:result.rows.filter(x=>!x.pass).length,network,errors,...result,sources};
  writeFileSync(resolve(output,'google-sync.json'),JSON.stringify(report,null,2)+'\n');
- const failed=report.total!==62||report.fail||errors.length||result.unexpected||network.unhandledBlocked;
+ const failed=report.total!==71||report.fail||errors.length||result.unexpected||network.unhandledBlocked;
  console.log('Google sync Chrome',failed?'FAIL':'PASS',report.pass+'/'+report.total,'checks');
  if(failed){
    console.error({failed:report.rows.filter(row=>!row.pass),errors,unexpected:result.unexpected,network});

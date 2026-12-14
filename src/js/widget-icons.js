@@ -4,14 +4,16 @@ import { dashboardActions, sessionState } from "./session.js";
 import { openExternalUrl } from "./native-bridge.js";
 
 export const SP_WIDGET_TYPE_LABELS = {
-  calendar: '캘린더', drive: 'Weekly Plan', todo: '메모 · 할 일',
+  weekplan: '주간 계획표',
+  calendar: '캘린더', drive: '앨범', todo: '메모 · 할 일',
   gsheets: 'Google Sheets', gslides: 'Google Slides', gdocs: 'Google Docs',
   category: '카테고리',
   clock: '시계', sticky: '스티키 메모', pomodoro: '뽀모도로', dday: 'D-Day',
   weather: '날씨', gemini: 'Gemini',
 };
 export const SP_WIDGET_TYPE_ICONS = {
-  calendar: '📅', drive: '📁', todo: '✅',
+  weekplan: '📒',
+  calendar: '📅', drive: '📷', todo: '✅',
   gsheets: '📊', gslides: '📽', gdocs: '📄',
   category: '📚', clock: '🕐', sticky: '📝',
   pomodoro: '🍅', dday: '📆', weather: '🌤', gemini: '🤖',
@@ -141,7 +143,6 @@ export const GOOGLE_BRAND_TITLES = {
 export const WIDGET_BRAND_ICON = {
   calendar: GCAL_ICON_MARKER,
   drive: WEEKLY_PLAN_ICON_MARKER,
-  todo: GTASK_ICON_MARKER,
   gemini: GEMINI_ICON_MARKER,
   gsheets: GSHEETS_ICON_MARKER,
   gslides: GSLIDES_ICON_MARKER,
@@ -322,13 +323,14 @@ export function _bindServiceIconClick(el, handler) {
 }
 
 const WIDGET_TYPE_PICKER_LABELS = {
-  calendar: '달력', drive: 'Drive', todo: '할 일',
+  weekplan: '주간 계획표',
+  calendar: '달력', drive: '앨범', todo: '할 일',
   gsheets: 'Sheets', gslides: 'Slides', gdocs: 'Docs',
   category: '카테고리', clock: '시계', sticky: '메모',
   pomodoro: '뽀모도로', dday: 'D-Day', weather: '날씨', gemini: 'Gemini',
 };
 
-const widgetArt = { calendar:'calendar',drive:'folder',todo:'check',category:'bag',
+const widgetArt = { calendar:'calendar',weekplan:'book',drive:'camera',todo:'check',category:'bag',
   clock:'clock',sticky:'note',pomodoro:'timer',dday:'flag',weather:'weather' };
 export function widgetArtwork(type, size=24) {
   return stickerNode(markerFor(widgetArt[type]),size);

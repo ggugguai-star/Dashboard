@@ -78,6 +78,7 @@ import { evdToggleAllDay, openEvDialog, setEvTime } from "./event-dialog.js";
 import { initGoogleTasksSync, syncGoogleTasks, readTaskSource, _todoWidgetListId } from "./google-sync.js";
 import { applyScale } from "./display.js";
 import { initWidgetTypePickerIcons } from "./widget-icons.js";
+import { clearAlbums, syncAlbums } from "./album.js";
 
 function _backupDefaultFilename() {
   const d = new Date();
@@ -216,6 +217,7 @@ export async function _remountWidgetGridState(){
   }
   renderAllTodoWidgets();
   initLocalWidgetRuntimes(sessionState._widgetGridState);
+  syncAlbums();
   initGeminiWidgetRuntimes(sessionState._widgetGridState);
   for (const [id,text] of prompts) {
     const input = document.getElementById('gemInput_' + id);
@@ -253,7 +255,10 @@ export async function addWidgetByType(type){
 
 export async function deleteWidgetById(widgetId, { confirm: askConfirm = true } = {}){
   if (!sessionState._widgetGridState) return;
-  if (askConfirm && !await confirmChange('이 위젯을 삭제할까요?')) return;
+  const album = sessionState._widgetGridState.widgets.find(w=>w.id===widgetId)?.type === 'drive';
+  if (askConfirm && !await confirmChange(album
+      ? '앨범 위젯과 이 PC에 저장한 앨범 사진을 지울까요? Google 포토 원본은 유지됩니다.'
+      : '이 위젯을 삭제할까요?')) return;
   const prev = _stickySaveTimers.get(widgetId);
   if (prev) { clearTimeout(prev); _stickySaveTimers.delete(widgetId); }
   clearGeminiDrafts(widgetId);
@@ -273,6 +278,10 @@ export async function deleteWidgetById(widgetId, { confirm: askConfirm = true } 
   renderSpWidgetList();
   _stopWxTimerIfNone();
   await saveState(sessionState._widgetGridState, { immediate: true });
+  if (album) {
+    try { await clearAlbums(widgetId); }
+    catch { showToast('위젯을 삭제했지만 로컬 앨범 정리에 실패했어요.',6000); return; }
+  }
   showToast('🗑 위젯이 삭제됐어요');
 }
 
@@ -330,6 +339,13 @@ export async function openWidgetSourceDialog(widgetId){
   } else if (w.type === 'drive') {
     folderWrap.style.display = '';
     document.getElementById('wsfFolder').value = w.source?.folderId || '';
+    const mode = document.getElementById('wsfAlbumMode');
+    mode.value = w.source?.mode === 'drive' ? 'drive' : 'photos';
+    mode.onchange = () => {
+      document.getElementById('wsfLegacyFolder').hidden = mode.value !== 'drive';
+      document.getElementById('wsfAlbumHint').hidden = mode.value === 'drive';
+    };
+    mode.onchange();
   } else if (w.type === 'category') {
     titleInp.placeholder = '카테고리 이름';
   } else if (w.type === 'clock') {
@@ -401,9 +417,10 @@ async function saveWidgetSourceDialog(){
   } else if (w.type === 'todo') {
     patch.source = { taskListId: document.getElementById('wsfTaskList')?.value || '' };
   } else if (w.type === 'drive') {
-    const folderId = driveFolderId(document.getElementById('wsfFolder')?.value);
+    const mode = document.getElementById('wsfAlbumMode').value;
+    const folderId = mode === 'drive' ? driveFolderId(document.getElementById('wsfFolder')?.value) : w.source?.folderId || '';
     if (folderId === null) { showToast('Drive 폴더 주소를 확인하세요.'); return; }
-    patch.source = { folderId };
+    patch.source = { folderId, mode };
     if (sessionState._widgetGridState.widgets.find(x => x.type === 'drive')?.id === w.id) localStorage.setItem('driveWeeklyId',folderId);
   } else if (w.type === 'clock') {
     patch.config = {
@@ -533,6 +550,7 @@ export async function initWidgetGrid(){
     }
     renderAllTodoWidgets();
     initLocalWidgetRuntimes(state);
+    syncAlbums();
     initGeminiWidgetRuntimes(state);
 
     initWidgetTypePickerIcons();

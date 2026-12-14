@@ -4,6 +4,7 @@ import { confirmChange } from "./desktop.js";
 import { refreshPcEvents } from "./agenda.js";
 import { clearCalendarSession } from "./calendar-cache.js";
 import { clearDriveWidgets } from "./drive-cards.js";
+import { clearAlbums, syncAlbums } from "./album.js";
 import { clearDriveBrowsers } from "./drive-browser.js";
 import { openExternalUrl, openPath, tInvoke } from "./native-bridge.js";
 import {
@@ -92,6 +93,7 @@ export async function resetAllData(){
   try {
     await tInvoke('google_client_clear');
     await googleDisconnect();
+    await clearAlbums();
   } catch {
     showToast('Google 설정을 지우지 못해 초기화를 중단했어요.');
     return;
@@ -169,14 +171,14 @@ export function startEditWeeklyTitle(el){
 export function saveWeeklyTitle(el){
   el.contentEditable = 'false';
   const val = el.textContent.trim();
-  el.textContent = val || 'Weekly Plan';
+  el.textContent = val || '앨범';
   localStorage.setItem('weeklyPlanTitle', el.textContent);
 }
 
 export function weeklyTitleKey(e, el){
   if(e.key === 'Enter'){ e.preventDefault(); el.blur(); }
   if(e.key === 'Escape'){
-    const saved = localStorage.getItem('weeklyPlanTitle') || 'Weekly Plan';
+    const saved = localStorage.getItem('weeklyPlanTitle') || '앨범';
     el.textContent = saved;
     el.contentEditable = 'false';
   }
@@ -211,6 +213,8 @@ export async function doGoogleConnect(){
   const r = await googleAuthStart();
   if(r.success){
     const auth = await getAuthStatus();
+    sessionState._googleProfileCache = null;
+    syncAlbums();
     showToast('✅ Google 계정 연결 완료!');
     updateGoogleChip(auth.authenticated);
     updateSettingsGoogleStatus(auth.authenticated);
@@ -267,6 +271,10 @@ export async function doGoogleDisconnect(){
   updateGoogleChip(false);
   updateSettingsGoogleStatus(false);
   clearDriveWidgets();
+  let albumError = false;
+  try { await clearAlbums(); }
+  catch { albumError = true; }
+  syncAlbums();
   clearDriveBrowsers();
   dashboardActions.showDriveEmpty('weekly','Google 미연결');
   dashboardActions.showDriveEmpty('memo',  'Google 미연결');
@@ -284,5 +292,6 @@ export async function doGoogleDisconnect(){
     catch { showToast('Google 연결은 해제했지만 이 PC의 할 일 목록 정리를 저장하지 못했어요.',6000); return; }
   }
   document.querySelectorAll('.todo-sync-btn').forEach((btn) => { btn.style.display = 'none'; });
-  showToast('🔌 Google 연결이 해제됐어요');
+  if (albumError) showToast('Google 연결을 해제했지만 이 PC의 앨범 사진을 정리하지 못했어요.',6000);
+  else showToast('🔌 Google 연결이 해제됐어요');
 }

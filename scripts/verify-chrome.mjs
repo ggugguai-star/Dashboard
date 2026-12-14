@@ -4,6 +4,8 @@ import {verifyPanels} from './verify-panels.mjs';
 import {verifyCardFit} from './verify-card-fit.mjs';
 import {verifyDiaryEvents} from './verify-diary-events.mjs';
 import {verifyUpdater} from './verify-updater.mjs';
+import {verifyWeekplan} from './verify-weekplan.mjs';
+import {verifyAlbum} from './verify-album.mjs';
 // Local-only contract tests. No real credential, external request or user profile.
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
@@ -73,6 +75,8 @@ try {
   assert.deepEqual(await page.evaluate(names=>names.filter(n=>typeof window[n]!=='function'),exposed),[]);
   if(process.argv.includes('--todo')){await verifyTodoFit(page);assert.deepEqual(errors,[]);}
   else if(process.argv.includes('--cards')){await verifyCardFit(page);assert.deepEqual(errors,[]);}
+  else if(process.argv.includes('--weekplan')){await verifyWeekplan(page,output);assert.deepEqual(errors,[]);}
+  else if(process.argv.includes('--album')){await verifyAlbum(page,output);assert.deepEqual(errors,[]);}
   else {
   await verifyPanels(page);
   await verifyDiaryEvents(page);
@@ -90,6 +94,8 @@ try {
   await page.setViewportSize({width:1280,height:800});
   await calendar.locator('.cday.sel').focus();
   await page.keyboard.press('ArrowRight');
+  await calendar.evaluate(node=>window.__dashboardRerenderCalendar(node.dataset.widgetId));
+  assert.ok(await calendar.locator('.cday.sel').evaluate(day=>day===document.activeElement));
   await page.keyboard.press('Enter');
   await page.locator('#evDialog.evd-open').waitFor();
   await page.keyboard.press('Escape');
@@ -184,6 +190,8 @@ try {
   assert.match(readers[1].text||readers[1].error,/한글 표,42/);
   await verifyGeminiModels(page,assert);
   await verifyUpdater(page);
+  await verifyWeekplan(page,output);
+  await verifyAlbum(page,output);
   assert.deepEqual(errors,[]);
   console.log('PASS diary events, updater, Chrome 8 sizes / autostart failure / AI review and cancel, 429 / backup / DOCX XLSX');
   }

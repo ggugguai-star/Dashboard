@@ -34,7 +34,7 @@ export const TIER_HEIGHT_SPACIOUS = 260;
 
 const CATEGORY_MINMAX = { compact: 100, normal: 140, spacious: 180 };
 
-const LOCAL_WIDGET_TYPES = ['clock', 'sticky', 'pomodoro', 'dday', 'weather', 'gemini'];
+const LOCAL_WIDGET_TYPES = ['clock', 'sticky', 'pomodoro', 'dday', 'weather', 'gemini', 'weekplan'];
 
 export function setContentSyncPaused(v) {
   _contentSyncPaused = !!v;
@@ -901,7 +901,7 @@ export function renderGrid(container, state, options = {}) {
 
   const typeIndex = {
     calendar: 0, drive: 0, todo: 0, gsheets: 0, gslides: 0, gdocs: 0, category: 0,
-    clock: 0, sticky: 0, pomodoro: 0, dday: 0, weather: 0, gemini: 0,
+    clock: 0, sticky: 0, pomodoro: 0, dday: 0, weather: 0, gemini: 0, weekplan: 0,
   };
   const categoryCount = countCategoryWidgets(widgets);
   const widgetById = new Map(widgets.map((w) => [w.id, w]));
@@ -973,7 +973,7 @@ export function collectPanelAnchors(state = null) {
     return {
       calendar: [], drive: [], todo: [],
       gsheets: [], gslides: [], gdocs: [],
-      clock: [], sticky: [], pomodoro: [], dday: [], weather: [], gemini: [],
+      clock: [], sticky: [], pomodoro: [], dday: [], weather: [], gemini: [], weekplan: [],
       catZone: null, categoryPanels: [],
     };
   }
@@ -990,6 +990,7 @@ export function collectPanelAnchors(state = null) {
     const pomodoro = [];
     const dday = [];
     const weather = [];
+    const weekplan = [];
     const gemini = [];
     for (const w of state.widgets) {
       const node = pool.querySelector(`[data-widget-id="${w.id}"]`);
@@ -1005,13 +1006,14 @@ export function collectPanelAnchors(state = null) {
       else if (w.type === 'pomodoro') pomodoro.push(node);
       else if (w.type === 'dday') dday.push(node);
       else if (w.type === 'weather') weather.push(node);
+      else if (w.type === 'weekplan') weekplan.push(node);
       else if (w.type === 'gemini') gemini.push(node);
     }
     const catZone = document.getElementById('catZone');
     const categoryPanels = catZone ? [...catZone.querySelectorAll(':scope > .cat-panel')] : [];
     return {
       calendar, drive, todo, gsheets, gslides, gdocs,
-      clock, sticky, pomodoro, dday, weather, gemini, catZone, categoryPanels,
+      clock, sticky, pomodoro, dday, weather, gemini, weekplan, catZone, categoryPanels,
     };
   }
   const sideL = document.querySelector('.side-l');

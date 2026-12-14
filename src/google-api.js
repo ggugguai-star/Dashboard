@@ -18,7 +18,7 @@
  */
 
 import { loadTokens, saveTokens, clearTokens } from './token-store.js';
-import { loadGoogleClient } from './js/google-client.js';
+import { GoogleClientError, loadGoogleClient } from './js/google-client.js';
 
 // ══════════════════════════════════════════════════════════════════════
 //  OAuth 설정
@@ -36,6 +36,7 @@ const OAUTH = {
     'https://www.googleapis.com/auth/tasks',
   ].join(' '),
 };
+const PICKER_SCOPE = 'https://www.googleapis.com/auth/photospicker.mediaitems.readonly';
 
 // ══════════════════════════════════════════════════════════════════════
 //  Auth — 인증 URL, 코드 교환, 토큰 갱신
@@ -45,18 +46,58 @@ const OAUTH = {
  * Google OAuth2 인증 URL을 반환한다.
  * JS: `plugin-shell open(url)` 로 브라우저 열기 전에 호출한다.
  */
-export function getAuthUrl(client, state) {
+export function getAuthUrl(client, state, photos = null) {
   if (!client?.client_id || !state) throw Error('Google 로그인 설정이 필요합니다.');
   const params = new URLSearchParams({
     client_id:     client.client_id,
     state,
     redirect_uri:  OAUTH.redirectUri,
     response_type: 'code',
-    scope:         OAUTH.scope,
-    access_type:   'offline',
-    prompt:        'consent',   // 매번 refresh_token 발급 강제
+    scope:         photos ? 'openid email ' + PICKER_SCOPE : OAUTH.scope,
+    access_type:   photos ? 'online' : 'offline',
+    prompt:        'consent',
   });
+  if (photos) {
+    params.set('login_hint', photos.email);
+    params.set('code_challenge_method', 'S256');
+    params.set('code_challenge', photos.challenge);
+  }
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+}
+
+function exchangeCode(code, client, verifier, signal) {
+  return fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST', signal, redirect: 'error', credentials: 'omit', cache: 'no-store',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      code,
+      client_id: client.client_id,
+      client_secret: client.client_secret,
+      redirect_uri: OAUTH.redirectUri,
+      grant_type: 'authorization_code',
+      ...(verifier && {code_verifier: verifier}),
+    }),
+  });
+}
+
+// Picker authorization is online only. Do not write or refresh the dashboard token.
+export async function exchangePhotosCode(code, client, verifier, email, signal) {
+  const response = await exchangeCode(code, client, verifier, signal);
+  if (!response.ok) throw new GoogleClientError('Google 포토 인증이 만료됐어요. 다시 연결해 주세요.');
+  const {access_token: token, scope} = await response.json();
+  if (!token || (scope != null && !scope.split(/\s+/).includes(PICKER_SCOPE))) {
+    throw new GoogleClientError('Google 포토에서 선택한 사진을 읽을 권한을 허용해 주세요.');
+  }
+  const profile = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    signal, redirect:'error', credentials:'omit', cache:'no-store',
+    headers:{Authorization:'Bearer ' + token},
+  });
+  if (!profile.ok) throw new GoogleClientError('Google 포토 계정을 확인할 수 없어요. 다시 연결해 주세요.');
+  const user = await profile.json();
+  if (user.email_verified !== true || user.email?.trim().toLowerCase() !== email.trim().toLowerCase()) {
+    throw new GoogleClientError('대시보드에 연결된 Google 계정으로 사진을 선택해 주세요.');
+  }
+  return token;
 }
 
 /**
@@ -68,17 +109,7 @@ export function getAuthUrl(client, state) {
 export async function exchangeCodeForTokens(code, client) {
   if (!code || !client?.client_id || !client?.client_secret) return {error: 'Google 인증 설정을 확인해 주세요.'};
   try {
-    const res = await fetch('https://oauth2.googleapis.com/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        code,
-        client_id:     client.client_id,
-        client_secret: client.client_secret,
-        redirect_uri:  OAUTH.redirectUri,
-        grant_type:    'authorization_code',
-      }),
-    });
+    const res = await exchangeCode(code, client);
     const data = await res.json();
 
     if (!res.ok || data.error || !data.access_token) {
