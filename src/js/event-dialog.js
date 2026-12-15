@@ -376,6 +376,10 @@ export function openEvDialog(year, month, day, existingEv){
   const target = document.getElementById('evdTarget');
   target.value = isEdit ? (existingEv.local ? 'pc' : 'google') : (document.getElementById('tbGoogleUser')?.classList.contains('is-offline') ? 'pc' : 'google');
   target.disabled = isEdit;
+  const remove = document.getElementById('evdDeleteBtn');
+  remove.hidden = !draft.id;
+  remove.disabled = false;
+  remove.onclick = () => deleteFromEditor(draft);
   document.getElementById('evdSaveTxt').textContent = isEdit ? '수정 저장' : '저장';
 
   if(isEdit){
@@ -469,6 +473,7 @@ export async function saveEvDialog(){
   const alarmChecked = document.getElementById('evdAlarmChk').checked;
   const alarmDtVal = document.getElementById('evdAlarmDT').value;
   btn.disabled = true; txt.textContent = '저장 중...';
+  document.getElementById('evdDeleteBtn').disabled = true;
 
   try {
     let scope = draft.scope;
@@ -524,6 +529,7 @@ export async function saveEvDialog(){
     showToast('❌ ' + e.message);
     if (draft !== evdDraft) return;
     btn.disabled = false;
+    document.getElementById('evdDeleteBtn').disabled = false;
     txt.textContent = evdEditingId ? '수정 저장' : '저장';
   }
 }
@@ -559,16 +565,42 @@ export function cevCtxEdit(){
 
 export async function cevCtxDelete(){
   const ev = _cevCtxEvent; closeCevCtx(); if(!ev?.id) return;
-  const cache = _gcalCache;
-  if (!await confirmChange('「' + ev.title + '」 일정을 삭제할까요?')) return;
-  if (!ev.local && cache !== _gcalCache) return;
+  await removeCalendarEvent(ev);
+}
+
+async function deleteFromEditor(draft){
+  const save = document.getElementById('evdSaveBtn');
+  const remove = document.getElementById('evdDeleteBtn');
+  if (draft !== evdDraft || !draft.id || save.disabled || remove.disabled) return;
+  save.disabled = remove.disabled = true;
+  try {
+    await removeCalendarEvent(draft.existing, draft);
+  } finally {
+    if (draft === evdDraft) save.disabled = remove.disabled = false;
+  }
+}
+
+async function removeCalendarEvent(ev, draft){
+  const cache = draft?.cache ?? _gcalCache;
+  const calId = draft?.calendarId || ev.calendarId || resolvePrimaryCalendarId();
+  const source = ev.local ? '이 PC' : 'Google 캘린더';
+  if (!await confirmChange(source + '에서 「' + ev.title + '」 일정을 삭제할까요?')) return;
+  if (draft && draft !== evdDraft) return;
+  if (!ev.local && cache !== _gcalCache) {
+    showToast('Google 계정이 변경되었습니다. 일정을 다시 열어 주세요.');
+    return;
+  }
   showToast('삭제 중…');
   try {
-    const calId = ev.calendarId || resolvePrimaryCalendarId();
     const result = ev.local ? await savePcEvent(ev, true) : await deleteCalendarEvent(ev.id, { calendarId: calId });
-    if (!ev.local && cache !== _gcalCache) return;
+    if (!ev.local && cache !== _gcalCache) {
+      if (draft === evdDraft) closeEvDialog();
+      showToast('계정이 바뀌었습니다. 원래 계정에서 일정을 확인해 주세요.');
+      return;
+    }
     if(result.error) showToast('❌ ' + result.error);
     else {
+      if (draft === evdDraft) closeEvDialog();
       let message = '일정을 삭제했어요';
       if (!ev.local) {
         invalidateCalendarEventsCache(calId);
@@ -579,7 +611,7 @@ export async function cevCtxDelete(){
       if (key) { delete sessionState.calAlarms[key]; dashboardActions.saveCalAlarms(); }
       showToast(message);
       if (ev.local) { refreshPcEvents(); return; }
-      await syncAllCalendarWidgets();
+      if (!await syncAllCalendarWidgets()) showToast('Google 일정은 삭제했지만 새로고침하지 못했어요. 다시 동기화해 주세요.');
       if (sessionState._activeCalendarWidgetId) renderCalForWidget(sessionState._activeCalendarWidgetId);
     }
   } catch(e){ showToast('❌ ' + e.message); }

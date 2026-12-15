@@ -2,6 +2,18 @@
   "schema_version": 1,
   "requirements": [
     {
+      "id": "calendar-delete-from-editor-google-and-pc",
+      "state": "planned",
+      "checks": ["chrome-fixtures", "google-sync", "windows-webview", "tauri-release"],
+      "required_kinds": ["visual", "e2e", "build"]
+    },
+    {
+      "id": "web-assistant-five-copy-prompts",
+      "state": "planned",
+      "checks": ["web-assistant", "windows-webview", "tauri-release"],
+      "required_kinds": ["visual", "e2e", "build"]
+    },
+    {
       "id": "drive-category-file-folder-shortcuts-and-notes",
       "state": "planned",
       "checks": ["google-sync", "windows-webview", "web-assistant"],

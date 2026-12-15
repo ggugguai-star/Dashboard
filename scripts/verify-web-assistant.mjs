@@ -22,6 +22,7 @@ try{
   await page.addInitScript(()=>{
     const noop=async()=>null, files=new Map();
     window.ops=[];
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.copiedPrompt=text;}}});
     window.openedUrls=[];
     localStorage.setItem('setupDone','1');
     const invoke=async(cmd,a,config)=>{
@@ -46,7 +47,7 @@ try{
       if(cmd==='plugin:autostart|is_enabled')return false;
       return null;
     };
-    window.__TAURI__={core:{invoke},app:{getVersion:async()=>'4.3.0'},event:{listen:async(name,cb)=>{if(name==='muse-weekly')window.sample=cb;}},window:{getCurrentWindow:()=>({onResized:noop,onMoved:noop,isMaximized:async()=>true,listen:noop,onDragDropEvent:noop})}};
+    window.__TAURI__={core:{invoke},app:{getVersion:async()=>'4.3.1'},event:{listen:async(name,cb)=>{if(name==='muse-weekly')window.sample=cb;}},window:{getCurrentWindow:()=>({onResized:noop,onMoved:noop,isMaximized:async()=>true,listen:noop,onDragDropEvent:noop})}};
   });
   await page.goto('http://localhost/index.html');
   await page.waitForFunction(()=>window.__dashReady && ops.at(-1)?.action==='hide' && document.querySelector('.widget-cell'));
@@ -141,6 +142,22 @@ try{
     });
     assert.ok(data.w>330&&data.h>260&&data.right<=width&&data.end<=width+1&&data.aligned,JSON.stringify({width,data}));
     if(width>=970)assert.ok(data.grid<=data.left,JSON.stringify(data));
+    if(width===480){
+      const choices=page.locator('#museTask');
+      const names=['일정·할 일·브리핑','유튜브 영상 분석','그림 그리기','앱·안내 자료 만들기','문서 분석'];
+      assert.deepEqual(await choices.locator('option').allTextContents(),names);
+      for(const label of names){
+        await choices.selectOption({label});
+        await page.click('#musePrompt');
+        const copied=await page.evaluate(()=>window.copiedPrompt);
+        assert.ok(copied.startsWith('['+label+']'));
+        assert.equal(copied,await page.locator('#musePrompt').getAttribute('title'));
+        assert.match(copied,/한 번에 하나씩 질문하고 제 답을 기다리세요/);
+        if(label===names[3])await page.screenshot({path:join(out,'five-prompts.png')});
+      }
+      await choices.selectOption('brief');
+      console.log('PASS five clipboard prompts at 480px');
+    }
     if([480,1280].includes(width))await page.screenshot({path:join(out,'chrome-'+width+'.png')});
   }
   await page.locator('#museResize').press('ArrowLeft');

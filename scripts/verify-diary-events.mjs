@@ -220,7 +220,26 @@ export async function verifyDiaryEvents(page) {
       assert.equal(await page.isChecked('#evdAlarmChk'),account.startsWith('a'));
       await click('#evDialog .evd-btn-cancel');
     }
-    await remove(true);
+    await row.click();
+    const del = page.getByRole('button',{name:'일정 삭제',exact:true});
+    const size = page.viewportSize();
+    await page.setViewportSize({width:480,height:620});
+    await del.scrollIntoViewIfNeeded();
+    assert.ok(await del.evaluate(button=>{
+      const footer=button.parentElement;
+      return footer.scrollWidth<=footer.clientWidth && [...footer.children].every(el=>el.offsetWidth>45 && el.scrollWidth<=el.clientWidth);
+    }));
+    await page.locator('#evDialog .evd-panel').screenshot({path:'Context/qa-chrome/event-delete.png'});
+    await del.press('Enter');
+    await page.locator('#confirmChange[open]').waitFor();
+    assert.match(await page.locator('#confirmTitle').textContent(),/Google 캘린더/);
+    await page.keyboard.press('Escape');
+    await page.locator('#confirmChange').waitFor({state:'hidden'});
+    assert.equal(await page.locator('#evDialog.evd-open').count(),1);
+    await page.setViewportSize(size);
+    await del.click();
+    await click('#confirmChange [value=accept]');
+    await row.waitFor({state:'detached'});
     assert.deepEqual((await saved()).google,{});
     assert.deepEqual(await page.evaluate(()=>window.eventFixture.writes.map(w=>w[0])),['POST','PATCH','PATCH','PATCH','PATCH','PATCH','DELETE']);
   } finally {

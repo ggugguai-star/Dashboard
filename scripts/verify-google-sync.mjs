@@ -180,6 +180,7 @@ try {
    check('sync-normal',toast(),'✅ 동기화 완료');
    // 일정 생성, 수정, 삭제, 거부, 수동 새로고침, 여러 페이지와 월 이동.
    dialog.openEvDialog(y,m,d);
+   check('calendar-add-no-delete',el('evdDeleteBtn').hidden,true);
    el('evdTarget').value='google';el('evdTitle').value='합성 일정';el('evdAllDay').checked=true;
    await dialog.saveEvDialog();
    check('calendar-create-read',[q.events.length,visibleEvents().includes('합성 일정'),q.events[0]?.end.date],[1,true,date(1)]);
@@ -189,6 +190,36 @@ try {
    dialog.openCevCtx(50,50,getEvents()[0]);const deletion=dialog.cevCtxDelete();
    el('confirmChange').querySelector('[value=accept]').click();await deletion;
    check('calendar-delete-read',[q.events.length,getEvents().length],[0,0]);
+   q.events=[event('edit-delete','원본 제목')];await fresh();
+   dialog.openEvDialog(y,m,d,getEvents()[0]);
+   el('evdTitle').value='저장 전 제목';
+   const remove=el('evdDeleteBtn'), save=el('evdSaveBtn'), editor=el('evDialog');
+   const confirmDelete=async choice=>{
+     remove.click();
+     if(!el('confirmChange').open)throw Error('missing event delete confirmation');
+     el('confirmChange').querySelector('[value='+choice+']').click();
+     await wait(()=>!save.disabled||!editor.classList.contains('evd-open'));
+   };
+   const callsBefore=q.calls['calendar-DELETE'];
+   await confirmDelete('cancel');
+   check('calendar-editor-cancel',[remove.hidden,el('confirmTitle').textContent.includes('Google 캘린더에서 「원본 제목」'),q.calls['calendar-DELETE'],el('evdTitle').value],[false,true,callsBefore,'저장 전 제목']);
+   deny('calendar-DELETE');
+   await confirmDelete('accept');
+   check('calendar-editor-denied',[toast().includes('403'),editor.classList.contains('evd-open'),remove.disabled,el('evdTitle').value,q.events.length],[true,true,false,'저장 전 제목',1]);
+   deny('calendar-DELETE',false);
+   await confirmDelete('accept');
+   await wait(()=>!getEvents().length);
+   check('calendar-editor-google-delete',[q.calls['calendar-DELETE'],q.events.length,editor.classList.contains('evd-open')],[callsBefore+2,0,false]);
+   const local={id:'local-delete',title:'내 일정',local:true,startDT:today,endDT:date(1),allDay:true};
+   await agenda.savePcEvent(local);
+   dialog.openEvDialog(y,m,d,local);
+   await confirmDelete('accept');
+   check('calendar-editor-pc-only',[el('confirmTitle').textContent.includes('이 PC'),s._widgetGridState.settings.localEvents.some(row=>row.id===local.id),q.calls['calendar-DELETE']],[true,false,callsBefore+2]);
+   dialog.openEvDialog(y,m,d,{...local,local:false,id:'stale'});
+   cache.clearCalendarSession();
+   await confirmDelete('accept');
+   check('calendar-editor-account-change',[toast().includes('계정이 변경'),q.calls['calendar-DELETE']],[true,callsBefore+2]);
+   dialog.closeEvDialog();
    deny('calendar-POST');dialog.openEvDialog(y,m,d);el('evdTarget').value='google';el('evdTitle').value='권한 확인';el('evdAllDay').checked=true;
    await dialog.saveEvDialog();check('calendar-create-denied',[q.events.length,toast().includes('403'),!el('evdSaveBtn').disabled],[0,true,true]);
    dialog.closeEvDialog();deny('calendar-POST',false);
@@ -432,7 +463,7 @@ try {
  await verifyDriveShortcuts(p,output);
  const report={version:config.version,mode:'Chrome isolated mock, synthetic account sample-user, in-memory IPC and HTTP, no network',chrome:browser.version(),total:result.rows.length,pass:result.rows.filter(x=>x.pass).length,fail:result.rows.filter(x=>!x.pass).length,network,errors,...result,sources};
  writeFileSync(resolve(output,'google-sync.json'),JSON.stringify(report,null,2)+'\n');
- const failed=report.total!==74||report.fail||errors.length||result.unexpected||network.unhandledBlocked;
+ const failed=report.total!==80||report.fail||errors.length||result.unexpected||network.unhandledBlocked;
  console.log('Google sync Chrome',failed?'FAIL':'PASS',report.pass+'/'+report.total,'checks');
  if(failed){
    console.error({failed:report.rows.filter(row=>!row.pass),errors,unexpected:result.unexpected,network});

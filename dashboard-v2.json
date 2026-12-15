@@ -1,11 +1,11 @@
 {
-  "version": "4.3.0",
-  "notes": "업무 카테고리와 Google Drive를 ＋ 위젯에서 추가하고, Drive 파일과 폴더를 카테고리로 끌어 바로가기를 만드세요. 할 일의 제목·마감일 편집과 Muse, Gemini 개인 계정(베타), Gemini API 선택을 지원합니다.",
-  "pub_date": "2026-12-15T03:56:52.326Z",
+  "version": "4.3.1",
+  "notes": "앱 시작 약 3초 후 새 버전을 확인하며, 편집 중이 아닐 때 서명을 검증하고 자동으로 업데이트합니다. 일정 수정 창에 삭제 버튼을 추가했습니다. 확인 후 Google 일정은 원래 캘린더에서, 이 PC 일정은 이 PC에서만 삭제됩니다. 웹 업무비서에서 일정·할 일·브리핑, 유튜브 영상 분석, 그림 그리기, 앱·안내 자료 만들기, 문서 분석 중 하나를 선택하세요. ‘문구 복사’를 눌러 채팅창에 붙여넣고 원하는 일을 적으세요. 중요한 정보가 빠졌거나 서로 다를 때 한 번에 하나씩 묻도록 요청합니다. 기존 도구 15개도 계속 사용할 수 있습니다.",
+  "pub_date": "2026-12-15T05:40:28.332Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdWlZNDVOQk5CY1BNem9ScEF3N3FncGQxM2hGZjRPaUdZaTNLVTNCK1prNWtQZnB6MkEyYi94Ym1zUndSQVNsdGJMMmp1R2lrc0RHWkk1L04wc00vOWdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzA3MDEyCWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF80LjMuMF94NjQtc2V0dXAuZXhlCjlURUJBV000dWFuUW0zNHVMMzRueEZkcHFIWkROcVpXa3lQR29HSzgzc29RZWVFNWhLS3d1RFpyZmdZdjFMZXB4NnU4TUtBaksyTTVQdEhiZXJVbkJRPT0K",
-      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v4.3.0/dashboard_4.3.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdXRtTXEvMlpWUzBTOU10VFZKR2E3YlVWZ1hZbHhmR2E5WHJLbU5LU3RMbkcyYWFuMmVmSklIUWE3ZmkxdFRnTlZGTXdjRlk0K0E5TlVQOXNvRFdmbWdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEzMjI4CWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF80LjMuMV94NjQtc2V0dXAuZXhlCkhVV2NnV1RvenBJelVKTUo0cWJIY0xkVy9oYjkvNnBCQW5sQ1F2anBiYUlHc0xPaHZRRjBWMlRkWm5pb3F0dlM4QUNuWERWRzZ5SUdDREF4RHVTM0RBPT0K",
+      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v4.3.1/dashboard_4.3.1_x64-setup.exe"
     }
   }
 }
