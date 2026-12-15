@@ -745,13 +745,17 @@ export async function tasksCreateTask(listId, { title, notes = '', date }) {
  *
  * @param {string} listId
  * @param {string} taskId
- * @param {{title?:string, status?:'needsAction'|'completed'}} patch
+ * @param {{title?:string, date?:string, status?:'needsAction'|'completed'}} patch
  * @returns {Promise<object>}
  */
-export async function tasksPatchTask(listId, taskId, { title, status } = {}) {
+export async function tasksPatchTask(listId, taskId, { title, status, date } = {}) {
   const body = {};
   if (title  !== undefined) body.title  = title;
   if (status !== undefined) body.status = status;
+  if (date !== undefined) {
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return {error:'마감일을 확인해 주세요.'};
+    body.due = date ? date+'T00:00:00.000Z' : null;
+  }
   return _apiFetch(
     `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(listId)}/tasks/${encodeURIComponent(taskId)}`,
     {

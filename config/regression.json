@@ -2,6 +2,18 @@
   "schema_version": 1,
   "requirements": [
     {
+      "id": "drive-category-file-folder-shortcuts-and-notes",
+      "state": "planned",
+      "checks": ["google-sync", "windows-webview", "web-assistant"],
+      "required_kinds": ["visual", "e2e"]
+    },
+    {
+      "id": "personal-assistants-launcher-quota-and-google-task-edit",
+      "state": "planned",
+      "checks": ["web-assistant", "google-sync", "windows-webview", "tauri-release"],
+      "required_kinds": ["visual", "e2e", "build"]
+    },
+    {
       "id": "small-window-widget-reorder-width-height-and-persistence",
       "state": "planned",
       "checks": ["chrome-fixtures", "card-fit", "windows-webview", "qa-build", "tauri-release"],
@@ -617,6 +629,18 @@
   ],
   "checks": [
     {
+      "id": "web-assistant",
+      "kind": "visual",
+      "argv": ["node", "scripts/verify-web-assistant.mjs", "--visual"],
+      "inputs": [
+        "scripts/verify-web-assistant.mjs", "src/index.html", "src/js/muse.js",
+        "src/js/muse-settings.js", "src/js/launcher.js", "src/css/muse.css",
+        "src-tauri/src/muse.rs", "src-tauri/src/read-usage.js", "src-tauri/src/presentation.rs", "src/css/workspace.css", "src/gemini-app.png",
+        "src/js/assistant.js", "src/js/settings.js", "src/js/agenda.js", "src/google-api.js"
+      ],
+      "timeout_seconds": 65
+    },
+    {
       "id": "app-icon",
       "kind": "visual",
       "argv": [
@@ -629,7 +653,7 @@
         "src-tauri/icons/icon.ico",
         "scripts/build-app-icon.mjs"
       ],
-      "timeout_seconds": 15
+      "timeout_seconds": 12
     },
     {
       "id": "desktop-static",
@@ -738,7 +762,7 @@
         "package.json",
         "package-lock.json"
       ],
-      "timeout_seconds": 20
+      "timeout_seconds": 15
     },
     {
       "id": "frontend",
@@ -865,7 +889,7 @@
         "package.json",
         "package-lock.json"
       ],
-      "timeout_seconds": 20
+      "timeout_seconds": 15
     },
     {
       "id": "todo-fit",
@@ -972,7 +996,7 @@
         "package.json",
         "package-lock.json"
       ],
-      "timeout_seconds": 50
+      "timeout_seconds": 35
     },
     {
       "id": "qa-build",
@@ -1190,7 +1214,7 @@
         "package.json",
         "package-lock.json"
       ],
-      "timeout_seconds": 70
+      "timeout_seconds": 65
     },
     {
       "id": "card-fit",
@@ -1297,7 +1321,7 @@
         "package.json",
         "package-lock.json"
       ],
-      "timeout_seconds": 75
+      "timeout_seconds": 65
     },
     {
       "id": "windows-webview",
@@ -1407,7 +1431,7 @@
         "package.json",
         "package-lock.json"
       ],
-      "timeout_seconds": 180
+      "timeout_seconds": 155
     },
     {
       "id": "tauri-release",
@@ -1617,7 +1641,7 @@
         "src-tauri/tauri.conf.json",
         "scripts/verify-assistant.mjs"
       ],
-      "timeout_seconds": 65
+      "timeout_seconds": 60
     },
     {
       "id": "google-sync",
@@ -1713,9 +1737,10 @@
         "package.json",
         "package-lock.json",
         "src-tauri/tauri.conf.json",
-        "scripts/verify-google-sync.mjs"
+        "scripts/verify-google-sync.mjs",
+        "scripts/verify-drive-shortcuts.mjs"
       ],
-      "timeout_seconds": 50
+      "timeout_seconds": 45
     }
   ]
 }

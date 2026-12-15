@@ -11,7 +11,7 @@ import { assistantButton, normalizeIconMarker, renderIcon } from "./widget-icons
 import { statPath } from "./native-services.js";
 
 /* Drive 브라우저 탐색 상태 (에피머럴 — localStorage 미저장) */
-export const _driveNav = {};
+export const _driveNav = Object.create(null);
 
 /* Drive 드래그 상태 */
 let _driveDragFile = null;
@@ -19,6 +19,23 @@ let _driveDragFile = null;
 /* 무지개 7색 풀세트 (카테고리 7개일 때)
    빨:#ffb3b3  주:#ffc998  노:#ffe08a
    초:#a7f3c0  파:#93c5fd  남:#a5b4fc  보:#d8b4fe  */
+
+// Shared document marks for Drive rows and shortcut rows. A custom sticker wins.
+export function documentMark(name, mime='') {
+  if (mime === 'application/vnd.google-apps.folder') return stickerNode(markerFor('folder'),24);
+  const ext=String(name).split('.').pop().toLowerCase();
+  const kind=/^(xlsx?|xlsm|ods|csv)$/.test(ext)||/spreadsheet|excel/.test(mime)?'sheet':
+    /^(pptx?|odp)$/.test(ext)||/presentation|powerpoint/.test(mime)?'slide':
+    /^(hwpx?|odt|docx?|rtf|txt)$/.test(ext)||/document|word/.test(mime)?'doc':
+    ext==='pdf'||mime==='application/pdf'?'pdf':'';
+  if (!kind) return null;
+  const mark=document.createElement('span');
+  mark.className='doc-mark doc-'+kind;
+  mark.setAttribute('aria-hidden','true');
+  mark.textContent=kind==='sheet'?'X':kind==='slide'?'P':kind==='pdf'?'PDF':
+    ext.startsWith('hwp')?'한':ext==='odt'?'O':'W';
+  return mark;
+}
 
 /* Google Drive 파일 드래그 → 카테고리 추가/다운로드 */
 function googleFileOpenUrl(file) {
@@ -44,6 +61,7 @@ function googleFileToCatItem(file) {
     lbl: file.name || '항목',
     tag,
     path: googleFileOpenUrl(file),
+    driveId: file.id,
   };
 }
 
@@ -76,7 +94,7 @@ async function commitGoogleFilePointerDrop() {
     webViewLink: pr.file.webViewLink,
   };
 
-  if (pr.target.kind === 'folder') {
+  if (pr.target.kind === 'folder' && pr.download) {
     const item = pr.target.item;
     if (!item?.path) { showToast('❌ 경로가 없는 항목이에요'); return false; }
     const stat = await statPath(item.path);
@@ -162,7 +180,12 @@ function beginGoogleFilePointerDrag(row, file, startEvent) {
     document.body.classList.remove('google-file-drag-active');
     clearGoogleFileDropHighlights();
     const hadMove = sessionState._ptrGoogleFileDrag?.moved;
-    void commitGoogleFilePointerDrop();
+    if (ev.type === 'pointerup' && hadMove) {
+      updateGoogleFilePointerTarget(ev.clientX, ev.clientY);
+      sessionState._ptrGoogleFileDrag.download = ev.shiftKey;
+      clearGoogleFileDropHighlights();
+      void commitGoogleFilePointerDrop().catch(()=>showToast('바로가기를 저장하지 못했습니다.'));
+    }
     sessionState._ptrGoogleFileDrag = null;
     setTimeout(() => { row._didGoogleDrag = false; }, 0);
     if (hadMove) startEvent.preventDefault();
@@ -178,7 +201,7 @@ export function bindGoogleDriveRowDrag(row, file) {
   row.draggable = false;
   row.style.cursor = 'grab';
   row.style.touchAction = 'none';
-  row.title = (file.name || '항목') + ' · 잡고 끌어 카테고리로 이동';
+  row.title = (file.name || '항목') + ' · 업무 카테고리로 끌어 바로가기 추가 · Shift를 누르고 PC 폴더에 놓으면 다운로드';
   row.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || sessionState._ptrItemReorder || sessionState._ptrGoogleFileDrag) return;
     e.stopPropagation();
@@ -187,14 +210,17 @@ export function bindGoogleDriveRowDrag(row, file) {
 }
 
 async function addGoogleDriveItemToCat(cat, dragFile) {
-  if (!cat || !dragFile?.fileId) return false;
+  if (!cat || cat.type==='drive' || !dragFile?.fileId) return false;
   const file = {
     id: dragFile.fileId,
     name: dragFile.fileName,
     mimeType: dragFile.mimeType,
     webViewLink: dragFile.webViewLink,
   };
-  cat.items.push(googleFileToCatItem(file));
+  const item = googleFileToCatItem(file);
+  if (!/^https:\/\//i.test(item.path)) { showToast('Drive 주소를 확인하세요.'); return false; }
+  if (cat.items.some(i=>i.path===item.path)) { showToast('이미 등록된 바로가기입니다.'); return false; }
+  cat.items.push(item);
   await refreshCategoryUi();
   showToast(`✅ "${file.name}" 추가됨`);
   return true;
@@ -346,12 +372,16 @@ async function handleTauriDragDropPayload(payload) {
       const pos = await dropPositionToLogical(payload.position);
       if (pos) cat = catFromDropPoint(pos.x, pos.y);
     }
-    if (!cat && sessionState.CATS.length) {
-      cat = sessionState.CATS[0];
-      showToast('📂 카테고리를 특정하지 못해 첫 번째 패널에 추가했습니다');
+    if (cat?.type === 'drive') {
+      showToast('PC 파일은 업무 카테고리에 놓아 주세요.');
+      return;
+    }
+    if (!cat && sessionState.CATS.some(c=>c.type!=='drive')) {
+      cat = sessionState.CATS.find(c=>c.type!=='drive');
+      showToast('첫 번째 업무 카테고리에 추가했습니다.');
     }
     if (!cat) {
-      showToast('❌ 카테고리를 찾을 수 없습니다');
+      showToast('＋ 위젯에서 업무 카테고리를 먼저 추가하세요.');
       return;
     }
     await addPathsToCat(paths, cat);
@@ -409,6 +439,8 @@ export function buildCatPanels(){
     const catIdx = sessionState.CATS.indexOf(cat);
     const panel=document.createElement('div'); panel.className='cat-panel';
     panel.dataset.catIdx = String(catIdx);
+    panel.dataset.categoryId = cat._widgetId || '';
+    panel.dataset.categoryType = cat.type || 'normal';
     panel.style.setProperty('--pc',cat.color);
 
     // 드래그 핸들 바 (상단 컬러 바)
@@ -435,7 +467,7 @@ export function buildCatPanels(){
     name.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault();name.blur();} });
     const sub=document.createElement('div'); sub.className='cp-sub'; sub.textContent=cat.sub;
     meta.appendChild(name); meta.appendChild(sub);
-    const gear=document.createElement('button'); gear.type='button'; gear.className='cp-gear'; gear.title='바로가기 설정'; gear.append(desktopIcon('settings-2'));
+    const gear=document.createElement('button'); gear.type='button'; gear.className='cp-gear'; gear.title=cat.type==='drive'?'Google Drive 설정':'바로가기 설정'; gear.append(desktopIcon('settings-2'));
     gear.onclick=(e)=>{ e.stopPropagation(); dashboardActions.openCatEditPopup(e, sessionState.CATS.indexOf(cat)); };
     icon.onclick=(e)=>{ e.stopPropagation(); dashboardActions.openCatEditPopup(e, sessionState.CATS.indexOf(cat)); };
     const actions=document.createElement('div'); actions.className='cp-actions';
@@ -455,6 +487,10 @@ export function buildCatPanels(){
           img.alt = '';
           img.src = item.ic;
           return img;
+        }
+        if (['📄','📝','📊','📋'].includes(item.ic)) {
+          const mark=documentMark(item.lbl);
+          if (mark) return mark;
         }
         const base=document.createElement('span');
         renderIcon(base,item.ic || (link?'🔗':'📄'),22);
@@ -477,6 +513,13 @@ export function buildCatPanels(){
       tag.className = 'item-tag';
       tag.style.cssText = `background:${tagBg};color:${cat.tc};border:1px solid ${hexRgba(cat.color,0.35)}`;
       tag.textContent = item.tag;
+      if (item.driveId) {
+        const badge=document.createElement('span');
+        badge.className='shortcut-source';
+        badge.title='Google Drive 바로가기';
+        renderIcon(badge,'__gdrive__',13);
+        tag.prepend(badge);
+      }
       row.appendChild(icoSpan);
       row.appendChild(lbl);
       row.appendChild(tag);
@@ -515,8 +558,9 @@ export function buildCatPanels(){
     const addToggleBtn = document.createElement('button');
     addToggleBtn.type = 'button';
     addToggleBtn.className = 'cp-add';
-    addToggleBtn.title = '추가';
-    addToggleBtn.textContent = '+';
+    addToggleBtn.title = '파일 · 폴더 · 링크 추가';
+    addToggleBtn.setAttribute('aria-label',addToggleBtn.title);
+    addToggleBtn.append(desktopIcon('plus'));
     if (cat.type !== 'drive') actions.insertBefore(addToggleBtn, gear);
 
     const addMenu = document.createElement('div');
@@ -685,7 +729,7 @@ export function buildCatPanels(){
     const addBtn = document.createElement('button');
     addBtn.className = 'note-add-btn';
     addBtn.title = '추가 (Enter)';
-    addBtn.innerHTML = '+';
+    addBtn.append(desktopIcon('plus'));
 
     function addNoteTag() {
       const txt = input.value.trim();
@@ -706,6 +750,10 @@ export function buildCatPanels(){
     inputRow.appendChild(inputIcon);
     inputRow.appendChild(input);
     inputRow.appendChild(addBtn);
+    const memoHeading=document.createElement('span');
+    memoHeading.className='cp-memo-title';
+    memoHeading.textContent='메모';
+    noteArea.appendChild(memoHeading);
     noteArea.appendChild(tagList);
     noteArea.appendChild(inputRow);
 

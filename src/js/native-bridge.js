@@ -9,7 +9,7 @@ export const tDialogSave = (options = {}) => tInvoke('plugin:dialog|save', { opt
 /* ── plugin-shell: URL / 파일 / 앱 열기 ── */
 export async function openPath(url) {
   try   { return await tInvoke('plugin:shell|open', { path: url }); }
-  catch (e) { console.error('[openPath]', e); return { error: e.message }; }
+  catch (e) { return { error: e?.message || String(e) || '기본 연결 프로그램을 확인하세요.' }; }
 }
 
 export async function openExternalUrl(url) {
@@ -30,6 +30,11 @@ export async function openItemPath(item) {
     try {
       p = decodeURIComponent(p.replace(/^file:\/\/\/?/i, ''));
     } catch {}
+  }
+  if (/\.pptx?$/i.test(p)) {
+    try {
+      if (await tInvoke('try_open_presentation',{path:p})) return;
+    } catch (e) { return {error:String(e)}; }
   }
   return openPath(p);
 }

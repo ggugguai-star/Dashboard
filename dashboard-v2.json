@@ -1,11 +1,11 @@
 {
-  "version": "4.2.1",
-  "notes": "작은 창에서 위젯 위치와 크기를 바꿀 수 없는 문제를 수정했습니다. 위젯 상단 손잡이를 끌어 순서를 바꾸고 오른쪽 아래 모서리로 높이를 조절하세요. 두 열에서는 한 칸 또는 두 칸으로 너비도 바꿀 수 있습니다. 작은 창과 큰 창의 배치는 따로 저장됩니다.",
-  "pub_date": "2026-12-14T02:37:02.184Z",
+  "version": "4.3.0",
+  "notes": "업무 카테고리와 Google Drive를 ＋ 위젯에서 추가하고, Drive 파일과 폴더를 카테고리로 끌어 바로가기를 만드세요. 할 일의 제목·마감일 편집과 Muse, Gemini 개인 계정(베타), Gemini API 선택을 지원합니다.",
+  "pub_date": "2026-12-15T03:56:52.326Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdXBOWFlYS2tmeGtHdFF0K1lqNFk1V3A0ZzdaWnVHT2NEanR2ZzJ5U0QybXo4SnZaVDZac21YUFFVSkFpZVN2UXllcHhkTVBYYWJpbjVQUFp5WW1zcWdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MjE1ODIyCWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF80LjIuMV94NjQtc2V0dXAuZXhlCjdQN3lHUG1FZzlRb2ZoRCt5bWpVczdVQmthMEkwek1GSGpoNnhDZFNoVE80aXVhMXlnL05zMTlQbWlVREJtWEIwS2FkeEZRMFE0emV4ZmQzRmtFNEFBPT0K",
-      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v4.2.1/dashboard_4.2.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRWWltVUduUEhFdWlZNDVOQk5CY1BNem9ScEF3N3FncGQxM2hGZjRPaUdZaTNLVTNCK1prNWtQZnB6MkEyYi94Ym1zUndSQVNsdGJMMmp1R2lrc0RHWkk1L04wc00vOWdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzA3MDEyCWZpbGU67JeF66y0IOuMgOyLnOuztOuTnF80LjMuMF94NjQtc2V0dXAuZXhlCjlURUJBV000dWFuUW0zNHVMMzRueEZkcHFIWkROcVpXa3lQR29HSzgzc29RZWVFNWhLS3d1RFpyZmdZdjFMZXB4NnU4TUtBaksyTTVQdEhiZXJVbkJRPT0K",
+      "url": "https://github.com/ggugguai-star/Dashboard/releases/download/v4.3.0/dashboard_4.3.0_x64-setup.exe"
     }
   }
 }

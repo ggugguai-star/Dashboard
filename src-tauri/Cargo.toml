@@ -1,6 +1,6 @@
 [package]
 name        = "work-dashboard"
-version     = "4.2.1"
+version     = "4.3.0"
 edition     = "2021"
 description = "업무 대시보드 — Tauri v2 앱"
 authors     = ["dashboard"]
@@ -42,3 +42,4 @@ serde_json   = "1"
 # OAuth 토큰 — OS Credential Manager / Keychain
 keyring      = { version = "3", features = ["windows-native"] }
 dirs         = "6"
+wry = { version = "=0.55.1", default-features = false, features = ["os-webview"] }

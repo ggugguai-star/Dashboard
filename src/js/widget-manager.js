@@ -77,7 +77,7 @@ import { closeSettings, driveFolderId, renderSpWidgetList, restoreWindowTranspar
 import { evdToggleAllDay, openEvDialog, setEvTime } from "./event-dialog.js";
 import { initGoogleTasksSync, syncGoogleTasks, readTaskSource, _todoWidgetListId } from "./google-sync.js";
 import { applyScale } from "./display.js";
-import { initWidgetTypePickerIcons } from "./widget-icons.js";
+import { initWidgetTypePickerIcons, GDRIVE_ICON_MARKER } from "./widget-icons.js";
 import { clearAlbums, syncAlbums } from "./album.js";
 
 function _backupDefaultFilename() {
@@ -240,8 +240,12 @@ export function closeWidgetTypePicker(){
 
 export async function addWidgetByType(type){
   if (!sessionState._widgetGridState) return;
-  sessionState._widgetGridState = addWidget(sessionState._widgetGridState, type);
-  const addedId = sessionState._widgetGridState.widgets.at(-1)?.id;
+  // Reuse the stored Drive category format so older layouts and backups stay compatible.
+  const drive = type === 'gdrive';
+  sessionState._widgetGridState = addWidget(sessionState._widgetGridState, drive ? 'category' : type);
+  const added = sessionState._widgetGridState.widgets.at(-1);
+  if (drive) Object.assign(added, {catType:'drive', title:'Google Drive', icon:GDRIVE_ICON_MARKER, color:'#97dfbd'});
+  const addedId = added.id;
   closeWidgetTypePicker();
   await _remountWidgetGridState();
   await saveState(sessionState._widgetGridState, { immediate: true });
@@ -250,7 +254,8 @@ export async function addWidgetByType(type){
     renderSpWidgetList();
   }
   focusCard(addedId);
-  showToast('위젯을 추가했어요');
+  showToast(drive ? '파일과 폴더를 업무 카테고리로 끌어 바로가기를 만드세요.' :
+    type==='category' ? '제목을 두 번 눌러 이름을 바꾸고 ＋로 파일·폴더·링크를 추가하세요.' : '위젯을 추가했어요');
 }
 
 export async function deleteWidgetById(widgetId, { confirm: askConfirm = true } = {}){
@@ -557,7 +562,7 @@ export async function initWidgetGrid(){
     const typePicker = document.getElementById('widgetTypePicker');
     if (typePicker && !typePicker.dataset.bound) {
       typePicker.dataset.bound = '1';
-      typePicker.querySelectorAll('.widget-type-opt').forEach((btn) => {
+      typePicker.querySelectorAll('.widget-type-opt[data-widget-type]').forEach((btn) => {
         btn.addEventListener('click', () => void addWidgetByType(btn.dataset.widgetType));
       });
       document.getElementById('widgetTypeCancel')?.addEventListener('click', closeWidgetTypePicker);

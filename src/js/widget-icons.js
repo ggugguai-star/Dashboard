@@ -78,19 +78,6 @@ const GOOGLE_BRAND_SVGS = {
   <path fill="#1967D2" fill-opacity="0.22" d="M3 14.8h18v4.6c0 .9-4.03 1.7-9 1.7S3 20.3 3 19.4V14.8z"/>
   <path fill="#FFFFFF" d="M10.15 15.75 7.35 13l1.4-1.4 1.4 1.4 4.35-4.35 1.4 1.4z"/>
 </svg>`,
-  /* Google Gemini — 2024 스파클 (4각 별 + 멀티컬러 그라데이션) */
-  [GEMINI_ICON_MARKER]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-  <defs>
-    <linearGradient id="geminiBrandGrad" x1="4" y1="1.5" x2="20" y2="22.5" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#EA4335"/>
-      <stop offset="0.22" stop-color="#FBBC04"/>
-      <stop offset="0.48" stop-color="#34A853"/>
-      <stop offset="0.72" stop-color="#4285F4"/>
-      <stop offset="1" stop-color="#8E55EA"/>
-    </linearGradient>
-  </defs>
-  <path fill="url(#geminiBrandGrad)" d="M12 2.2c.92 4.08 4 7.16 8.08 8-.08 4.08-3.16 7.16-8.08 8-.92-4.08-4-7.16-8.08-8 4.08-.84 7.16-3.92 8.08-8z"/>
-</svg>`,
   /* Google Sheets — 세로 라운드 + 녹색 그라데이션 + 흰 격자 */
   [GSHEETS_ICON_MARKER]: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
   <defs>
@@ -141,6 +128,7 @@ export const GOOGLE_BRAND_TITLES = {
 };
 
 export const WIDGET_BRAND_ICON = {
+  gdrive: GDRIVE_ICON_MARKER,
   calendar: GCAL_ICON_MARKER,
   drive: WEEKLY_PLAN_ICON_MARKER,
   gemini: GEMINI_ICON_MARKER,
@@ -214,7 +202,6 @@ function scaledBrandSvg(marker, size) {
     .replace(/width="\d+"/, `width="${size}"`)
     .replace(/height="\d+"/, `height="${h}"`);
   const gradMarkers = {
-    [GEMINI_ICON_MARKER]: 'geminiBrandGrad',
     [GTASK_ICON_MARKER]: 'gtaskBrandGrad',
     [GSHEETS_ICON_MARKER]: 'gsheetsBrandGrad',
     [GSLIDES_ICON_MARKER]: 'gslidesBrandGrad',
@@ -238,6 +225,17 @@ export function renderIcon(container, iconValue, svgSize) {
   if (decorated) {
     container.classList.remove('has-brand-icon');
     container.replaceChildren(decorated);
+    return;
+  }
+  if (marker === GEMINI_ICON_MARKER) {
+    const image = document.createElement('img');
+    image.src = './gemini-app.png';
+    image.alt = '';
+    image.draggable = false;
+    image.width = image.height = svgSize || 20;
+    image.style.display = 'block';
+    container.replaceChildren(image);
+    container.classList.add('has-brand-icon');
     return;
   }
   if (Object.hasOwn(GOOGLE_BRAND_SVGS,marker)) {
@@ -326,7 +324,7 @@ const WIDGET_TYPE_PICKER_LABELS = {
   weekplan: '주간 계획표',
   calendar: '달력', drive: '앨범', todo: '할 일',
   gsheets: 'Sheets', gslides: 'Slides', gdocs: 'Docs',
-  category: '카테고리', clock: '시계', sticky: '메모',
+  category: '업무 카테고리', gdrive: 'Google Drive', clock: '시계', sticky: '메모',
   pomodoro: '뽀모도로', dday: 'D-Day', weather: '날씨', gemini: 'Gemini',
 };
 

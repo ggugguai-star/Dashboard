@@ -97,7 +97,8 @@ async function launch() {
   });
   await page.waitForFunction(() => window.__dashReady === true);
   assert.equal(await page.evaluate(() => window.__TAURI__.app.getIdentifier()), 'com.work.dashboard.quality');
-  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), '4.2.1');
+  assert.equal(await page.evaluate(() => window.__TAURI__.app.getVersion()), JSON.parse(await readFile('src-tauri/tauri.conf.json','utf8')).version);
+  await page.addStyleTag({content:'body::after {content:"자동 검사 중 · 입력하지 마세요";position:fixed;z-index:2147483647;bottom:0;left:0;background:#282545;color:#fff;padding:4px 11px;font-size:12px;border-radius:0 8px 0 0;pointer-events:none}'});
   return { browser, page };
 }
 
@@ -181,12 +182,19 @@ try {
   await resize(660,Math.min(720,normalHeight));
   const compactTodo=page.locator('.widget-cell[data-widget-id="todo-1"]');
   const compactGrip=compactTodo.locator('.widget-corner-zone');
-  await compactGrip.scrollIntoViewIfNeeded();
+  await compactGrip.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  await delay(400);
   const gripBox=await compactGrip.boundingBox();
+  console.log('Compact grip',gripBox,await compactGrip.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return [el.contains(document.elementFromPoint(r.right-7,r.bottom-7)),innerWidth,innerHeight,document.querySelector('#quickAssistant').dataset.provider];
+  }));
   const gx=gripBox.x+gripBox.width-7, gy=gripBox.y+gripBox.height-7;
   await page.mouse.move(gx,gy);
+  await delay(160);
   await page.mouse.down();
-  await page.mouse.move(gx-110,gy-40,{steps:8});
+  await page.mouse.move(gx-110,gy-40,{steps:12});
+  await delay(150);
   await page.mouse.up();
   const narrowTodo=async()=>(await readState()).widgets.find(w=>w.id==='todo-1')?.narrow;
   await until(async()=> (await narrowTodo())?.wide===true,'narrow span saved');
@@ -231,7 +239,13 @@ try {
   await page.locator('#evdSaveBtn').click();
   await firstCal.locator('.cev').filter({hasText:'재시작 후 일정'}).waitFor();
   const todo=page.locator('#todoInput_todo-1');
-  await todo.fill('다시 열어 확인'); await todo.press('Enter');
+  await todo.fill('수정 전 할 일'); await todo.press('Enter');
+  await page.locator('.todo-txt').filter({hasText:'수정 전 할 일'}).click();
+  await page.fill('#todoEdit [name=title]','다시 열어 확인');
+  await page.locator('#todoEdit [type=submit]').click();
+  await page.locator('#todoEdit').waitFor({state:'hidden'});
+  assert.equal(await page.evaluate(()=>window.__TAURI__.core.invoke('try_open_presentation',{path:'relative.pptx'})),false);
+  await page.evaluate(()=>window.__TAURI__.core.invoke('muse_panel',{provider:'muse',action:'hide',area:null}));
   await page.locator('.todo-txt').filter({hasText:'다시 열어 확인'}).waitFor();
   await page.keyboard.press('Control+k');
   await page.locator('#query').fill('다시 열어');
@@ -256,6 +270,11 @@ try {
   await page.locator('.gem-adjust summary').click();
   await snap(page,'07-free-model');
   await page.locator('#widgetSourceCancel').click();
+  await page.locator('#quickSettings').click();
+  await page.locator('.sp-tab[data-tab="assistant"]').click();
+  assert.ok(await page.locator('#aiMuse').isChecked());
+  await page.locator('#aiGemini').check();
+  await page.locator('[onclick="applySettings()"]').click();
   await page.locator('#quickAssistant').click();
   await page.locator('#assistant[open]').waitFor();
   assert.equal(await page.locator('#asTools [data-tool]').count(),15);

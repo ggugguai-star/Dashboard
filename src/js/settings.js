@@ -38,7 +38,7 @@ export function restoreWindowTransparency() {
   previewTransparency(sessionState._widgetGridState?.settings?.windowTransparency ?? 0);
 }
 
-export function openSettings(){
+export function openSettings(){ dashboardActions.refreshAiSettings?.();
   sessionState.savedScale = sessionState.spScale = sessionState.userScale;
 
   // UI 초기화
@@ -441,7 +441,7 @@ export function driveFolderId(value) {
   return null;
 }
 
-export async function applySettings(){
+export async function applySettings(){ if (dashboardActions.validateAiSettings?.()===false) return;
   const overlay = document.getElementById('settingsOverlay');
   if (overlay.hasAttribute('aria-busy')) return;
   overlay.setAttribute('aria-busy','true');
@@ -464,7 +464,7 @@ export async function applySettings(){
     localStorage.setItem('driveWeeklyId', wId);
     localStorage.setItem('driveMemoId',   mId);
 
-    localStorage.setItem('appScale', String(settings.scale));
+    localStorage.setItem('appScale', String(settings.scale)); dashboardActions.commitAiSettings?.();
     closeSettings();
   } catch(err) {
     console.error('applySettings error:', err);

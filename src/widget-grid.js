@@ -274,13 +274,9 @@ function resolveAnchorNode(widget, anchors, typeIndex, categoryCount) {
     if (categoryCount === 1 && anchors.catZone) {
       return anchors.catZone;
     }
-    const m = /^cat-(\d+)$/.exec(widget.id || '');
-    if (m && anchors.categoryPanels) {
-      const panelIdx = parseInt(m[1], 10) - 1;
-      if (anchors.categoryPanels[panelIdx]) {
-        return anchors.categoryPanels[panelIdx];
-      }
-    }
+    // Category numbers can have gaps after deletion, import or reordering.
+    const panel = anchors.categoryPanels?.find(el => el.dataset.categoryId === widget.id);
+    if (panel) return panel;
     if (anchors.categoryPanels && anchors.categoryPanels[idx]) {
       return anchors.categoryPanels[idx];
     }

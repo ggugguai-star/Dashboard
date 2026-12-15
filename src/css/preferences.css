@@ -409,6 +409,8 @@
 .cep-drive-root-hint { font-size: 10.5px; color: var(--text4); line-height: 1.5; }
 
 /* ── 구글드라이브 카테고리 브라우저 ── */
+.db-drag-hint {font-size:12px;line-height:1.45;color:#565d7a;padding:4px 10px;word-break:keep-all}
+.drive-browser .db-item:focus-visible {outline:2px solid var(--indigo);outline-offset:-2px}
 .drive-browser {
   flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
 }

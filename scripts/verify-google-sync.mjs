@@ -1,5 +1,6 @@
 // node scripts/verify-google-sync.mjs
 // Google 동기화를 격리된 Chrome에서 검증한다. 계정, 서비스 응답, Tauri 파일은 메모리 안에서만 사용한다.
+import {verifyDriveShortcuts} from './verify-drive-shortcuts.mjs';
 import { chromium } from 'playwright-core';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, relative } from 'node:path';
@@ -41,6 +42,8 @@ try {
      drive:[{id:'photo',name:'주간.png',mimeType:'image/png',parents:['root']},{id:'sheet',name:'자료',mimeType:sheet,parents:['root']}],
      lists:[{id:'A',title:'내 할 일'},{id:'B',title:'다음 목록'}]};
    async function invoke(cmd,args,options){
+     if(cmd==='plugin:shell|open'&&q.launches){q.launches.push(args.path);return;}
+     if(cmd==='plugin:dialog|open'&&q.pick)return q.pick;
      if(cmd.startsWith('local_ai')||cmd==='plugin:shell|open'){q.unexpected++;throw Error('예상하지 않은 호출');}
      if(cmd==='token_secure_load') return q.auth ? JSON.stringify(q.auth) : null;
      if(cmd==='token_secure_save'){q.auth=JSON.parse(args.payload);return args.payload;}
@@ -214,6 +217,25 @@ try {
    const clickTask=async (button,verb)=>{const k='tasks-'+verb,n=q.calls[k]||0;list().querySelector(button).click();await wait(()=>q.calls[k]>n)};
    await add('합성 할 일');await sync.syncGoogleTasks(false);
    check('tasks-create-read',[tasks().length,tasks()[0]?.taskId===q.tasks.A[0]?.id,list().textContent.includes('합성 할 일')],[1,true,true]);
+   const editTask=async (name,date)=>{
+     list().querySelector('.todo-txt').click();
+     const form=el('todoEdit').querySelector('form');
+     form.elements.title.value=name;
+     form.elements.due.value=date;
+     form.requestSubmit();
+     await wait(()=>!el('todoEdit').open || !!form.querySelector('[role=status]').textContent);
+   };
+   await editTask('변경된 할 일','2027-01-03');
+   await sync.syncGoogleTasks(true);
+   check('tasks-edit-title-due-read',[q.tasks.A[0].title,tasks()[0].text,tasks()[0].due,tasks()[0].done],['변경된 할 일','변경된 할 일','2027-01-03',false]);
+   deny('tasks-PATCH');
+   await editTask('실패할 제목','');
+   check('tasks-edit-keeps-original-on-failure',[el('todoEdit').open,tasks()[0].text,tasks()[0].due],[true,'변경된 할 일','2027-01-03']);
+   el('todoEdit').close();
+   deny('tasks-PATCH',false);
+   await editTask('변경된 할 일','');
+   await sync.syncGoogleTasks(true);
+   check('tasks-clear-due',[q.tasks.A[0].due,!!tasks()[0].due],[null,false]);
    await clickTask('.todo-chk','PATCH');await sync.syncGoogleTasks(false);
    check('tasks-complete-read',[q.tasks.A[0].status,tasks()[0].done],['completed',true]);
    await clickTask('.todo-del','DELETE');await sync.syncGoogleTasks(false);
@@ -407,9 +429,10 @@ try {
    check('refresh-invalid-grant',[!!await api.getValidAccessToken(),!!q.auth],[false,false]);
    return {rows,passedAuth:q.passedAuth,unexpected:q.unexpected,calls:q.calls};
  });
+ await verifyDriveShortcuts(p,output);
  const report={version:config.version,mode:'Chrome isolated mock, synthetic account sample-user, in-memory IPC and HTTP, no network',chrome:browser.version(),total:result.rows.length,pass:result.rows.filter(x=>x.pass).length,fail:result.rows.filter(x=>!x.pass).length,network,errors,...result,sources};
  writeFileSync(resolve(output,'google-sync.json'),JSON.stringify(report,null,2)+'\n');
- const failed=report.total!==71||report.fail||errors.length||result.unexpected||network.unhandledBlocked;
+ const failed=report.total!==74||report.fail||errors.length||result.unexpected||network.unhandledBlocked;
  console.log('Google sync Chrome',failed?'FAIL':'PASS',report.pass+'/'+report.total,'checks');
  if(failed){
    console.error({failed:report.rows.filter(row=>!row.pass),errors,unexpected:result.unexpected,network});

@@ -258,6 +258,12 @@ export async function syncAllDriveWidgets({force = false} = {}){
   if (isContentSyncPaused() || !sessionState._widgetGridState) return false;
   if (force) sessionState.driveImgCache = {};
   let ok = true;
+  for (const browser of document.querySelectorAll('.widget-cell .drive-browser')) {
+    if (browser.refreshDrive && (force || browser.querySelector('.db-unauth') ||
+        browser.querySelector('.db-list')?.textContent==='Google 미연결')) {
+      if (!await browser.refreshDrive()) ok = false;
+    }
+  }
   for (const w of sessionState._widgetGridState.widgets.filter(w => w.type === 'drive' && w.source?.mode === 'drive')) {
     if (!await refreshDrive(w.id, w.source?.folderId || '', false)) ok = false;
   }

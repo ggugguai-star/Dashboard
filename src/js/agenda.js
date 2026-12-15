@@ -386,6 +386,16 @@ export function renderTodoListForWidget(widgetId){
     const txt = document.createElement('div');
     txt.className = 'todo-txt';
     txt.textContent = item.text;
+    txt.tabIndex = 0;
+    txt.title = '할 일 수정';
+    txt.setAttribute('role', 'button');
+    txt.onclick = () => editTodo(widgetId, item);
+    txt.onkeydown = e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        txt.click();
+      }
+    };
     if (validDate(item.due) && !txt.textContent.includes(item.due)) {
       const due = document.createElement('time');
       due.dateTime = item.due;
@@ -525,10 +535,52 @@ async function persistNewTodo(state, w, newItem) {
   return newItem.id;
 }
 
+function editTodo(widgetId, item) {
+  const dialog = document.getElementById('todoEdit');
+  const form = dialog.querySelector('form');
+  const {title, due} = form.elements;
+  const message = form.querySelector('[role=status]');
+  const cancel = form.querySelector('[type=button]');
+  const submit = form.querySelector('[type=submit]');
+  const session = _gcalCache;
+  const before = {title:item.text, date:item.due || ''};
+  title.value = before.title;
+  due.value = before.date;
+  message.textContent = '';
+  cancel.onclick = () => dialog.close();
+  dialog.oncancel = e => { if (submit.disabled) e.preventDefault(); };
+  form.onsubmit = async e => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    const text = title.value.trim();
+    if (!text) { title.focus(); message.textContent = '제목을 입력해 주세요.'; return; }
+    const changes = {};
+    if (text !== before.title) changes.title = text;
+    if (due.value !== before.date) changes.date = due.value;
+    if (!Object.keys(changes).length) { dialog.close(); return; }
+    const current = sessionState._widgetGridState?.widgets?.find(w=>w.id===widgetId)?.items?.find(t=>t.id===item.id);
+    if (!current || session !== _gcalCache || current.taskId !== item.taskId ||
+        current.taskListId !== item.taskListId || current.text !== before.title || (current.due || '') !== before.date) {
+      message.textContent = '목록이 바뀌었습니다. 할 일을 다시 열어 주세요.';
+      return;
+    }
+    for (const field of form.elements) field.disabled = true;
+    message.textContent = '';
+    try {
+      if (await changeTodo(widgetId, item.id, false, changes)) dialog.close();
+      else message.textContent = '변경을 확인하지 못했습니다. 연결과 동기화 상태를 확인하세요.';
+    } finally {
+      for (const field of form.elements) field.disabled = false;
+    }
+  };
+  dialog.showModal();
+  title.select();
+}
+
 const pendingTasks = new Set();
 
 // Google이 변경을 확인하기 전에는 체크 상태와 원본 항목을 유지한다.
-async function changeTodo(widgetId, itemId, remove) {
+async function changeTodo(widgetId, itemId, remove, changes) {
   if (creatingTasks.has(JSON.stringify([widgetId,itemId]))) {
     showDiaryToast('할 일을 저장하는 중이에요. 저장이 끝나면 다시 시도해 주세요.');
     return;
@@ -551,7 +603,7 @@ async function changeTodo(widgetId, itemId, remove) {
       }
       const result = remove
         ? await tasksDeleteTask(item.taskListId, item.taskId)
-        : await tasksPatchTask(item.taskListId, item.taskId, {status: done ? 'completed' : 'needsAction'});
+        : await tasksPatchTask(item.taskListId, item.taskId, changes || {status: done ? 'completed' : 'needsAction'});
       if (session !== _gcalCache) return;
       if (result?.error || !result) {
         showDiaryToast('Google Tasks에 변경을 저장하지 못했어요. 연결과 권한을 확인하세요.',6000);
@@ -560,7 +612,7 @@ async function changeTodo(widgetId, itemId, remove) {
       if (done && result.completed) completedAt = result.completed;
     }
     const current = findWidget();
-    const row = current?.items?.find(t => t.id === itemId && t.taskListId === item.taskListId);
+    const row = current?.items?.find(t => t.id === itemId && t.taskId === item.taskId && t.taskListId === item.taskListId);
     if (!row) return;
     for (const target of sessionState._widgetGridState.widgets) {
       if (target.type !== 'todo') continue;
@@ -568,10 +620,14 @@ async function changeTodo(widgetId, itemId, remove) {
         t.taskListId===item.taskListId && t.taskId===item.taskId);
       if (!match) continue;
       if (remove) target.items = target.items.filter(t => t !== match);
-      else Object.assign(match, {done, completedAt});
+      else if (changes) {
+        if ('title' in changes) match.text = changes.title;
+        if ('date' in changes) match.due = changes.date;
+      } else Object.assign(match, {done, completedAt});
       renderTodoListForWidget(target.id);
     }
-    await saveState(sessionState._widgetGridState);
+    await saveState(sessionState._widgetGridState, {immediate:true});
+    return true;
   } catch {
     showDiaryToast('할 일 변경을 저장하지 못했습니다. 다시 동기화해 주세요.');
   } finally {

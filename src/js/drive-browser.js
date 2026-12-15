@@ -1,8 +1,8 @@
 import {stickerButton,parseSticker} from './diary.js';
 import { sessionState } from "./session.js";
-import { _driveNav, bindGoogleDriveRowDrag, buildCatPanels } from "./shortcuts.js";
+import { documentMark, _driveNav, bindGoogleDriveRowDrag, buildCatPanels } from "./shortcuts.js";
 import { driveDownloadFile, driveMoveFile, driveTrashFile, listDriveFolder } from "../google-api.js";
-import { confirmChange } from "./desktop.js";
+import { confirmChange, icon as desktopIcon } from "./desktop.js";
 import { showToast } from "./ui-utils.js";
 import { openPath } from "./native-bridge.js";
 import { refreshCategoryUi } from "./widget-mount.js";
@@ -138,11 +138,12 @@ export function clearDriveBrowsers() {
 }
 
 export function buildDriveBrowser(cat) {
-  const key = cat.color;
-  if (!_driveNav[key]) {
+  const key = cat._widgetId || cat.color;
+  if (!_driveNav[key] || _driveNav[key].rootId !== (cat.driveRootId || '') || _driveNav[key].session !== _gcalCache) {
     _driveNav[key] = { folderId: cat.driveRootId || '', breadcrumbs: [], files: [], loading: false };
   }
   const state = _driveNav[key];
+  state.session = _gcalCache;
   state.rootId = cat.driveRootId || '';
 
   const browser = document.createElement('div');
@@ -158,23 +159,36 @@ export function buildDriveBrowser(cat) {
   const refreshBtn = document.createElement('button');
   refreshBtn.className = 'db-refresh-btn';
   refreshBtn.title = '새로고침';
-  refreshBtn.textContent = '↻';
+  refreshBtn.setAttribute('aria-label','Drive 새로고침');
+  refreshBtn.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg>';
   refreshBtn.onclick = () => loadFolder(state.folderId, null, true);
 
-  toolbar.appendChild(crumbWrap);
+  const up=document.createElement('button');
+  up.className='db-up';
+  up.title='상위 폴더';
+  up.append(desktopIcon('arrow-up'));
+  up.onclick=()=>{
+    state.breadcrumbs.pop();
+    loadFolder(state.breadcrumbs.at(-1)?.id || state.rootId);
+  };
+  toolbar.append(up,crumbWrap);
   toolbar.appendChild(refreshBtn);
   browser.appendChild(toolbar);
+  const hint = document.createElement('p');
+  hint.className = 'db-drag-hint';
+  hint.append(desktopIcon('arrow-up-right'),'카테고리로 끌어 바로가기 추가');
 
   /* ── file list ── */
   const listEl = document.createElement('div');
   listEl.className = 'db-list';
-  browser.appendChild(listEl);
+  browser.append(listEl,hint);
 
   function renderCrumbs() {
+    up.hidden=!state.breadcrumbs.length;
     crumbWrap.innerHTML = '';
     const rootCrumb = document.createElement('span');
     rootCrumb.className = 'db-crumb' + (state.breadcrumbs.length === 0 ? ' db-crumb-active' : '');
-    rootCrumb.textContent = cat.driveRootId ? '📁' : '내 드라이브';
+    rootCrumb.textContent = cat.driveRootId ? '시작 폴더' : '내 드라이브';
     if (state.breadcrumbs.length > 0) {
       rootCrumb.onclick = () => {
         state.folderId = cat.driveRootId || '';
@@ -206,6 +220,7 @@ export function buildDriveBrowser(cat) {
 
   function renderList() {
     listEl.innerHTML = '';
+    hint.hidden=state.authError || state.loading || !state.files.length;
     if (state.loading) {
       listEl.innerHTML = '<div class="db-loading">⏳ 로딩 중...</div>';
       return;
@@ -230,7 +245,7 @@ export function buildDriveBrowser(cat) {
 
       const ico = document.createElement('span');
       ico.className = 'db-ico';
-      ico.textContent = getDriveFileIcon(f.mimeType);
+      ico.append(documentMark(f.name,f.mimeType) || desktopIcon('file-text'));
 
       const lbl = document.createElement('span');
       lbl.className = 'db-lbl';
@@ -251,11 +266,23 @@ export function buildDriveBrowser(cat) {
       } else {
         row.onclick = () => {
           if (row._didGoogleDrag) return;
-          if (f.webViewLink) openPath(f.webViewLink);
-          else showToast('🔗 ' + f.name);
+          const url = f.webViewLink || 'https://drive.google.com/file/d/'+encodeURIComponent(f.id)+'/view';
+          if (/^https:\/\//i.test(url)) void openPath(url).then(r=>{if (r?.error) showToast('Drive 파일을 열 수 없습니다.');});
         };
       }
 
+      if (!isFolder) {
+        const suffix=f.name?.match(/\.([a-z0-9]{1,5})$/i)?.[1];
+        if (suffix) {
+          const chip=document.createElement('span');
+          chip.className='item-tag';
+          chip.textContent=suffix.toUpperCase();
+          row.append(chip);
+        }
+      }
+      row.tabIndex=0;
+      row.setAttribute('role','button');
+      row.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();row.click();}};
       bindGoogleDriveRowDrag(row, f);
 
       // 우클릭 → Drive 컨텍스트 메뉴
@@ -277,8 +304,11 @@ export function buildDriveBrowser(cat) {
     renderList();
 
     const session = _gcalCache;
-    const result = await listDriveFolder(folderId || '');
-    if (session !== _gcalCache || state.folderId !== folderId) return;
+    const request = state.request = Symbol();
+    const result = await listDriveFolder(folderId || '').catch(()=>({error:'Drive 연결 상태를 확인하세요.'}));
+    if (session !== _gcalCache || state.request !== request || _driveNav[key] !== state) return false;
+    state.session = session;
+    state.files = [];
     state.loading = false;
     if (result.error === 'not_authenticated') {
       state.authError = true;
@@ -289,14 +319,16 @@ export function buildDriveBrowser(cat) {
     }
     renderCrumbs();
     renderList();
+    return !result.error;
   }
 
+  browser.refreshDrive = () => loadFolder(state.folderId);
   /* 초기 로드 (캐시 있으면 바로 표시) */
   if (state.files.length > 0 && !state.loading) {
     renderCrumbs();
     renderList();
   } else {
-    loadFolder(state.folderId);
+    void loadFolder(state.folderId);
   }
 
   return browser;

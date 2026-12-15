@@ -11,6 +11,7 @@ import {
 } from "./widget-icons.js";
 import { sessionState } from "./session.js";
 import { openPath, tInvoke } from "./native-bridge.js";
+import { driveFolderId } from './settings.js';
 import { _driveNav } from "./shortcuts.js";
 import { darkenColor, showToast } from "./ui-utils.js";
 import { refreshCategoryUi } from "./widget-mount.js";
@@ -630,7 +631,8 @@ export function saveCatEditPopup() {
   const name = document.getElementById('cepNameInput').value.trim();
   if (!name) return;
   const newType        = cepSelectedType;
-  const newDriveRootId = document.getElementById('cepDriveRootInput').value.trim();
+  const newDriveRootId = driveFolderId(document.getElementById('cepDriveRootInput').value);
+  if (newDriveRootId === null) { showToast('Drive 폴더 URL이나 ID를 확인하세요.'); return; }
   // 변경 전 값 캡처
   const oldColor       = sessionState.CATS[cepCatIdx].color;
   const oldType        = sessionState.CATS[cepCatIdx].type;
@@ -646,8 +648,7 @@ export function saveCatEditPopup() {
 
   // 타입이나 루트 폴더가 바뀌었으면 _driveNav 초기화 (새 루트로 재탐색)
   if (newType === 'drive' && (oldType !== 'drive' || oldDriveRootId !== newDriveRootId || oldColor !== cepSelectedColor)) {
-    delete _driveNav[oldColor];
-    delete _driveNav[cepSelectedColor];
+    delete _driveNav[sessionState.CATS[cepCatIdx]._widgetId || oldColor];
   }
 
   void refreshCategoryUi();

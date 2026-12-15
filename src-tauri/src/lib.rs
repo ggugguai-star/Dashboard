@@ -11,6 +11,8 @@
 //   - 파일 I/O 직접 구현 — tauri-plugin-fs 사용
 
 mod oauth;
+mod muse;
+mod presentation;
 mod token_secure;
 
 use tauri::Manager;
@@ -135,6 +137,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show_dashboard(app)))
         // ── 커스텀 커맨드 ────────────────────────────────────────
         .invoke_handler(tauri::generate_handler![
+            presentation::try_open_presentation,
+            muse::muse_panel,
             start_oauth,
             token_secure::google_client_load,
             token_secure::google_client_save,

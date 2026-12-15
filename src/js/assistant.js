@@ -224,7 +224,7 @@ export function bindAssistant(actions){
     $('Input').value=$('Other').value='';
     files=[];drawFiles();resetResult();
   }
-  const choose=(next,query='',widgetId='',isPrivate=false)=>{
+  const choose=(next,query='',widgetId='',isPrivate=false,preferGoogle=false)=>{
     const tool=toolById(next);
     if(!tool)return;
     clearInput();id=next;origin=widgetId;privateSource=isPrivate;
@@ -236,7 +236,7 @@ export function bindAssistant(actions){
     $('Other').hidden=id!=='compare';
     $('Pin').hidden=id!=='brief';
     $('Pin').textContent=briefingId()?'브리핑 위젯 보기':'브리핑 고정';
-    $('Engine').value=(id==='capture'||(!scoped.has(id)&&!isPrivate&&actions.key()))?'google':'basic';
+    $('Engine').value=(preferGoogle||id==='capture'||(!scoped.has(id)&&!isPrivate&&actions.key()))?'google':'basic';
     $('FileHint').textContent=id==='files'?'파일 이름만 사용합니다':'HWP·PDF·Excel 등 파일 놓기 · 캡처 붙여넣기';
     $('Attach').title='10MB 이하 · HWP, HWPX, PDF, Word, Excel, CSV, TXT, 이미지';
     allRows=boardRows();sources();changeEngine();
@@ -245,10 +245,10 @@ export function bindAssistant(actions){
     }
     $('Main').scrollTop=0;
   };
-  function open(tool='brief',wid=''){
+  function open(tool='brief',wid='',preferGoogle=false){
     if(dialog.open)return;
     dialog.showModal();
-    choose(tool,'',wid);
+    choose(tool,'',wid,false,preferGoogle);
     $('Command').focus();
   }
   function route(){
@@ -332,14 +332,14 @@ export function bindAssistant(actions){
   $('Event').onclick=()=>review('event');
   $('TaskAdd').onclick=()=>review('task');
   $('Write').onclick=()=>{const value=selectedText();choose('notice',value,'',lastResultPrivate);$('Input').focus();};
-  document.getElementById('quickAssistant').onclick=()=>open();
+  dashboardActions.classicAssistant=open;
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey&&!e.altKey&&e.key.toLowerCase()==='j'&&!e.isComposing&&!document.querySelector('dialog[open],.widget-source-dialog.open,.settings-overlay.sp-open')){
-      e.preventDefault();open();
+      e.preventDefault();dashboardActions.openAssistant();
     }
   });
   window.addEventListener('gemini-usage',showQuota);
-  dashboardActions.openAssistant=open;
+  dashboardActions.openAssistant=(tool,wid)=>dashboardActions.openMuse ? dashboardActions.openMuse(tool,wid) : open(tool,wid);
   dashboardActions.assistantDrop=paths=>addFiles(paths,true);
   dashboardActions.updateBriefing=updateBriefing;
   setInterval(()=>{if(!document.hidden){updateBriefing();if(dialog.open)showQuota();}},30000);

@@ -29,8 +29,8 @@ export async function verifyWidgets(p, {cells, snap, readState, until, evidence}
   await click('#widgetSourceCancel');
   await click('#quickAdd');
   await snap(p,'09-picker');
-  const types = await p.locator('#widgetTypePicker .widget-type-opt').evaluateAll(rows=>rows.map(e=>e.dataset.widgetType));
-  assert.equal(new Set(types).size,14);
+  const types = await p.locator('#widgetTypePicker .widget-type-opt[data-widget-type]').evaluateAll(rows=>rows.map(e=>e.dataset.widgetType));
+  assert.equal(new Set(types).size,15);
   assert.ok(types.includes('weekplan'));
   await click('#widgetTypeCancel');
   evidence.added = [];
@@ -40,7 +40,10 @@ export async function verifyWidgets(p, {cells, snap, readState, until, evidence}
     await click('.widget-type-opt[data-widget-type="'+type+'"]');
     await p.locator(cells).nth(n).waitFor({state:'attached'});
     await until(async ()=>(await readState()).widgets.length===n+1,'add '+type);
-    assert.ok(await card(type).locator(':scope > .gc, :scope > .cat-panel, :scope > .cat-zone').count());
+    if (type==='gdrive') {
+      assert.equal(await p.locator('.widget-cell .drive-browser').count(),1);
+      assert.equal((await readState()).widgets.at(-1).catType,'drive');
+    } else assert.ok(await card(type).locator(':scope > .gc, :scope > .cat-panel, :scope > .cat-zone').count());
     evidence.added.push(type);
   }
   await snap(p,'10-all');

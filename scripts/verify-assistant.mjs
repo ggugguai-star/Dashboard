@@ -62,6 +62,7 @@ try{
     return route.abort();
   });
   await page.addInitScript(version=>{
+    localStorage.setItem('assistant.provider','gemini');
     const files=new Map(), noop=async()=>null;
     window.qa={cloud:[],cancelled:false,mode:'normal',openCalls:0,clip:'',otherFetch:0,forbidden:0};
     Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{qa.clip=text;}},configurable:true});
@@ -122,7 +123,8 @@ try{
   await click('#quickAssistant');
   const dialog=page.getByRole('dialog',{name:'AI 업무비서'});
   await dialog.waitFor();
-  assert.equal(await value('#asEngine'),'basic');
+  assert.equal(await value('#asEngine'),'google');
+  await el('#asEngine').selectOption('basic');
   assert.equal(await page.getByRole('navigation',{name:'업무 도구'}).count(),1);
   assert.equal(await el('#asTools [data-tool]').count(),15);
   assert.equal(await el('#asPicker option').count(),15);

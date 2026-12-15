@@ -88,7 +88,7 @@ function catFromPanelElement(panel) {
 }
 
 function isLocalFolderItem(item) {
-  if (!item?.path) return false;
+  if (!item?.path || /^https?:/i.test(item.path)) return false;
   if (item.tag === '폴더' || item.ic === '📁') return true;
   const p = String(item.path);
   return p.endsWith('/') || p.endsWith('\\') || !String(p.split(/[\\/]/).pop() || '').includes('.');

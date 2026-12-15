@@ -353,6 +353,10 @@ export function buildStateFromLocalStorage(snapshot, options = {}) {
     items: Array.isArray(todos) ? todos : [],
   });
 
+  // A saved welcome/scale preference alone is not a previous widget layout.
+  if (snapshotGet(snapshot, 'appCats') == null) {
+    widgets.push(...seedDefaultWidgets(createEmptyState()).widgets.filter(w => w.type === 'category'));
+  }
   if (Array.isArray(cats)) {
     cats.forEach((cat, idx) => {
       widgets.push({

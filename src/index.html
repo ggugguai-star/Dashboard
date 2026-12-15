@@ -15,6 +15,8 @@
 <link rel="stylesheet" href="./css/assistant.css">
 <link rel="stylesheet" href="./css/weekplan.css">
 <link rel="stylesheet" href="./css/album.css">
+<link rel="stylesheet" href="./css/muse.css">
+<link rel="stylesheet" href="./css/workspace.css">
 </head>
 <body>
 
@@ -675,6 +677,8 @@
   <div class="widget-type-panel">
     <h3>위젯 추가</h3>
     <div class="widget-type-grid">
+      <button type="button" class="widget-type-opt" data-widget-type="category"></button>
+      <button type="button" class="widget-type-opt" data-widget-type="gdrive"></button>
       <button type="button" class="widget-type-opt" data-widget-type="calendar"></button>
       <button type="button" class="widget-type-opt" data-widget-type="weekplan"></button>
       <button type="button" class="widget-type-opt" data-widget-type="drive"></button>
@@ -682,7 +686,6 @@
       <button type="button" class="widget-type-opt" data-widget-type="gsheets"></button>
       <button type="button" class="widget-type-opt" data-widget-type="gslides"></button>
       <button type="button" class="widget-type-opt" data-widget-type="gdocs"></button>
-      <button type="button" class="widget-type-opt" data-widget-type="category"></button>
       <button type="button" class="widget-type-opt" data-widget-type="clock"></button>
       <button type="button" class="widget-type-opt" data-widget-type="sticky"></button>
       <button type="button" class="widget-type-opt" data-widget-type="pomodoro"></button>
@@ -1140,6 +1143,18 @@
   <div class="desk-actions"><button id="planLimit">AI Studio 한도 확인 ↗</button><button id="planSubmit" class="primary">초안 만들기</button></div>
   <p id="planStatus" role="status"></p><div id="drafts"></div>
 </dialog>
+<dialog class="desk-dialog" id="todoEdit" aria-labelledby="todoEditHeading">
+  <form>
+    <h2 id="todoEditHeading">할 일 수정</h2>
+    <label>제목<input name="title" maxlength="1024" required autocomplete="off" autofocus></label>
+    <label>마감일<input name="due" type="date" min="0001-01-01" max="9999-12-31"></label>
+    <p role="status"></p>
+    <div class="desk-actions">
+      <button type="button">취소</button>
+      <button type="submit" class="primary">저장</button>
+    </div>
+  </form>
+</dialog>
 <dialog class="desk-dialog" id="confirmChange" aria-labelledby="confirmTitle">
   <h2 id="confirmTitle"></h2>
   <form method="dialog" class="desk-actions">
@@ -1147,5 +1162,5 @@
     <button value="accept" class="primary">삭제</button>
   </form>
 </dialog>
-</body>
+<script type="module" src="./js/muse.js"></script></body>
 </html>
